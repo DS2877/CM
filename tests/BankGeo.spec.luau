@@ -58,4 +58,27 @@ return function()
 		end
 		A.truthy(#Bank.Spots[room] >= n, "spots in " .. room)
 	end
+
+	-- Closed doors block sight like walls; open ones don't
+	A.truthy(BankGeo.lineOfSight(geo, 58, 28, 58, 40), "vault door open")
+	local shut = BankGeo.withClosedDoors(geo, { "HallVault" })
+	A.falsy(BankGeo.lineOfSight(shut, 58, 28, 58, 40), "vault door shut")
+	A.truthy(BankGeo.lineOfSight(shut, 22, 28, 22, 40), "storage door still open")
+
+	-- Walking between rooms only through unlocked doors
+	local locked = { Front = true, Back = true, HallVault = true }
+	A.falsy(BankGeo.canPass(geo, "Street", "Shop", locked), "front door locked")
+	A.truthy(BankGeo.canPass(geo, "Street", "Office", locked), "the window is never locked")
+	A.falsy(BankGeo.canPass(geo, "Hallway", "Vault", locked))
+	A.truthy(BankGeo.canPass(geo, "Hallway", "Vault", { Front = true }))
+	A.falsy(BankGeo.canPass(geo, "Shop", "Vault", {}), "not neighbours")
+
+	-- Hiding spots and the keycard are inside the bank, away from walls
+	for _, h in Bank.HideSpots do
+		A.truthy(BankGeo.roomAt(geo, h.x, h.z), string.format("hide spot %d,%d", h.x, h.z))
+	end
+	A.eq(BankGeo.roomAt(geo, Bank.Keycard.x, Bank.Keycard.z), "Office")
+	for id in Bank.Locks do
+		A.truthy(BankGeo.doorRect(geo, id), "lock on a real door: " .. id)
+	end
 end

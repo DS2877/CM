@@ -35,13 +35,13 @@ The repo used to be Carrot Market. The old game is archived in git history at co
 
 ## Layout
 - `src/shared` → ReplicatedStorage.Shared
-  - `Config/` Heist, Loot, Bank, Guards, City, Save, Admin, Assets, Audio
-  - Pure logic (no Roblox APIs, tested with Lune): `HeistRules`, `GuardBrain`, `BankGeo`, `Idle`, `Format`
+  - `Config/` Heist, Loot, Bank, Guards, Nights, Gadgets, City, Save, Admin, Assets, Audio
+  - Pure logic (no Roblox APIs, tested with Lune): `HeistRules`, `GuardBrain`, `SecurityCam`, `BankGeo`, `Idle`, `Format`
   - `Remotes`, `Types`, `VanModel` (Roblox-only builder)
 - `src/server` → ServerScriptService.Server (Services: Data, City, Heist, Admin; Util/RateLimit; Packages/ProfileStore)
-- `src/client` → StarterPlayerScripts.Client (Controllers: CityHUD, HeistController, BankRender, GuardView, LootStack, AdminPanel; Util: UI, Panel, Sound, ItemModel)
+- `src/client` → StarterPlayerScripts.Client (Controllers: CityHUD, HeistController, HeistUI (lock bar, pre-heist card), BankRender, GuardView, LootStack, AdminPanel; Util: UI, Panel, Sound, ItemModel, HeistFX (game feel), Haptics)
 - Pure modules take their config as an argument. If a pure module needs another one, use `if script then require(script.Parent.X) else (require :: any)("./X")` so it works in both Roblox and Lune.
-- The bank is drawn on the client from `Config/Bank`; the server only has it as data (`BankGeo`). Each heist runs in its own slot in the world (`Config/Heist.SlotBaseX + slot * SlotSpacing`). Guards run on the server at 10 Hz and are sent only to the heist's player.
+- The bank is drawn on the client from `Config/Bank`; the server only has it as data (`BankGeo`). Locked doors are extra walls (`BankGeo.withClosedDoors`); the server also checks every tick that you only change rooms through open doors. The lock marker runs on server time (`workspace:GetServerTimeNow()`), same formula on both sides (`HeistRules.lockMarker`). Each heist runs in its own slot in the world (`Config/Heist.SlotBaseX + slot * SlotSpacing`). Guards run on the server at 10 Hz and are sent only to the heist's player.
 - The stack on a player's back is replicated as the player attribute `Stack` (loot kinds, bottom first); `LootStack` draws it for everyone.
 - Saves: ProfileStore `RobCity_v1` (`Config/Save`). Never reuse the Carrot Market store.
 - `tools/simulate.luau` (core in `tools/simcore.luau`) → `tools/simulation-report.md`. The Lune test `Simulate` fails the build if the boss opens faster than 2 h (active) or slower than 48 h (idle). Re-run after any balance change.

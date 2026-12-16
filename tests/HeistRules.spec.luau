@@ -74,4 +74,31 @@ return function()
 	-- Rep
 	A.eq(HeistRules.rep(Heist, true), 10)
 	A.eq(HeistRules.rep(Heist, false), 15)
+
+	-- CLOSE CALL: +10 % when you drive off with under 5 s before the police
+	A.truthy(HeistRules.isCloseCall(Heist, 4.9))
+	A.falsy(HeistRules.isCloseCall(Heist, 5.1))
+	A.falsy(HeistRules.isCloseCall(Heist, nil), "police not coming")
+	local close = HeistRules.payout(Heist, 1000, { { value = 200, bonus = 0 } }, false, false, true)
+	A.eq(close.closeCall, 20)
+	A.eq(close.total, 220)
+	local closeCapped = HeistRules.payout(Heist, 100, { { value = 200, bonus = 0 } }, false, false, true)
+	A.eq(closeCapped.total, 200, "close call is inside the 200 % cap")
+
+	-- Locks: the marker goes 0 -> 1 -> 0 once per period
+	A.near(HeistRules.lockMarker(Heist, 0), 0)
+	A.near(HeistRules.lockMarker(Heist, Heist.LockPeriod / 2), 1)
+	A.near(HeistRules.lockMarker(Heist, Heist.LockPeriod / 4), 0.5)
+	A.near(HeistRules.lockMarker(Heist, Heist.LockPeriod), 0)
+	-- the zone shrinks per hit, never below the minimum, and stays on the bar
+	A.near(HeistRules.lockZoneWidth(Heist, 0), Heist.LockZone)
+	A.truthy(HeistRules.lockZoneWidth(Heist, 2) < HeistRules.lockZoneWidth(Heist, 1))
+	A.near(HeistRules.lockZoneWidth(Heist, 100), Heist.LockMinZone)
+	A.near(HeistRules.lockZoneCenter(0.3, 0), 0.15)
+	A.near(HeistRules.lockZoneCenter(0.3, 1), 0.85)
+	-- a tap counts when the marker was in the zone a moment ago (phone lag), not otherwise
+	local quarter = Heist.LockPeriod / 4 -- marker at 0.5
+	A.truthy(HeistRules.lockHit(Heist, quarter, 0.5, 0.2), "right in the middle")
+	A.truthy(HeistRules.lockHit(Heist, quarter + 0.1, 0.5, 0.2), "it was green 0.1 s ago")
+	A.falsy(HeistRules.lockHit(Heist, Heist.LockPeriod * 0.5, 0.15, 0.1), "marker at the far end")
 end

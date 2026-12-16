@@ -3,6 +3,8 @@
 -- The server owns everything that touches money: loot values, the stack, the van, the alarm,
 -- the guards and the payout. Clients only send intents (grab item 14, throw, load, drive).
 -- The bank is drawn on the client from Config/Bank; the server only has it as data (BankGeo).
+-- M2: Steve and Ron, the hallway camera, locked doors and the keycard, hiding spots, the five
+-- nights, gadgets and CLOSE CALL.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,8 +17,11 @@ local Loot = require(Config.Loot)
 local Bank = require(Config.Bank)
 local GuardsConfig = require(Config.Guards)
 local CityConfig = require(Config.City)
+local Nights = require(Config.Nights)
+local Gadgets = require(Config.Gadgets)
 local HeistRules = require(Shared.HeistRules)
 local GuardBrain = require(Shared.GuardBrain)
+local SecurityCam = require(Shared.SecurityCam)
 local BankGeo = require(Shared.BankGeo)
 local Idle = require(Shared.Idle)
 local Remotes = require(Shared.Remotes)
@@ -41,6 +46,8 @@ type Item = {
 	state: ItemState,
 }
 
+type Pick = { door: string, start: number, hits: number, center: number, width: number, lastTap: number }
+
 type Run = {
 	id: number,
 	player: Player,
@@ -48,6 +55,22 @@ type Run = {
 	origin: Vector3,
 	k: number,
 	first: boolean,
+	night: Nights.Night,
+	card: boolean, -- waiting for GO! on the pre-heist card
+	geo: BankGeo.Geo, -- this heist's bank: closed doors block sight like walls
+	locked: { [string]: boolean },
+	pick: Pick?,
+	keycard: string, -- "none" | "desk" | "carried"
+	hiding: number?, -- index into Bank.HideSpots
+	room: string, -- where the player is ("Street" = outside), for the locked-door check
+	lastGood: Vector3?,
+	cams: { SecurityCam.Cam },
+	gadget: string?,
+	gadgetUsed: boolean,
+	disguiseUntil: number,
+	skateUntil: number,
+	pizzaLeft: number?,
+	closeCall: boolean,
 	capacity: number,
 	sneakers: number,
 	alarm: number,
@@ -72,8 +95,9 @@ type Run = {
 
 local Heist = {}
 
-local geo = BankGeo.new(Bank)
+local baseGeo = BankGeo.new(Bank)
 local runs: { [Player]: Run } = {}
+local nextNight: { [Player]: string } = {} -- admin: the next heist's night
 local slotsUsed: { [number]: boolean } = {}
 local rng = Random.new()
 
@@ -125,6 +149,12 @@ local function teleport(run: Run, x: number, z: number, faceX: number?, faceZ: n
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.CFrame = CFrame.lookAt(pos, look)
 	run.checkPos = nil
+	run.room = BankGeo.roomAt(run.geo, x, z) or "Street"
+	run.lastGood = pos
+end
+
+local function serverNow(): number
+	return workspace:GetServerTimeNow()
 end
 
 local function stackSlots(run: Run): number
@@ -145,8 +175,22 @@ local function syncStack(run: Run)
 	run.player:SetAttribute("StackSlots", stackSlots(run))
 	local h = humanoid(run.player)
 	if h then
-		h.WalkSpeed = HeistRules.speed(HeistConfig, stackSlots(run), run.sneakers)
+		if run.hiding then
+			h.WalkSpeed = 0
+		elseif run.elapsed < run.skateUntil then
+			h.WalkSpeed = HeistConfig.BaseSpeed -- skateboard: full speed whatever you carry
+		else
+			h.WalkSpeed = HeistRules.speed(HeistConfig, stackSlots(run), run.sneakers)
+		end
 	end
+end
+
+local function disguised(run: Run): boolean
+	if run.elapsed >= run.disguiseUntil then
+		return false
+	end
+	local def = Gadgets.get("Mustache")
+	return def ~= nil and stackSlots(run) <= (def.maxSlots or 0)
 end
 
 local function vanLoaded(run: Run): { HeistRules.Loaded }
@@ -157,6 +201,15 @@ local function vanLoaded(run: Run): { HeistRules.Loaded }
 	return out
 end
 
+local function guardDef(id: string): GuardsConfig.GuardDef?
+	for _, def in GuardsConfig.Roster do
+		if def.id == id then
+			return def
+		end
+	end
+	return nil
+end
+
 local function setAlarm(run: Run, level: number)
 	local capped = math.min(level, HeistRules.alarmCap(HeistConfig, run.first))
 	if capped == run.alarm then
@@ -165,6 +218,14 @@ local function setAlarm(run: Run, level: number)
 	run.alarm = capped
 	run.alarmClock = 0
 	event(run, { kind = "alarm", alarm = capped })
+	-- Big Ron gets up at alarm 2
+	for _, g in run.guards do
+		local def = guardDef(g.id)
+		if def and def.wakeAtAlarm and capped >= def.wakeAtAlarm and not g.awake then
+			GuardBrain.wake(g)
+			event(run, { kind = "wake", guard = g.id })
+		end
+	end
 	if capped >= HeistConfig.AlarmMax and not run.first and not run.police then
 		run.police = HeistConfig.PoliceSeconds
 		event(run, { kind = "police", seconds = HeistConfig.PoliceSeconds })
@@ -176,9 +237,21 @@ local function raiseAlarm(run: Run, steps: number)
 end
 
 -- Roll which items are where. More spots than items, so the same bank is never the same.
-local function rollItems(k: number, first: boolean): { [number]: Item }
+local function rollItems(
+	k: number,
+	first: boolean,
+	extra: { [string]: { [string]: number } }?
+): { [number]: Item }
 	local entries: { { room: string, size: string, kind: string? } } = {}
+	local quotas: { { room: string, quota: { [string]: number } } } = {}
 	for room, quota in Bank.Loot do
+		table.insert(quotas, { room = room, quota = quota })
+	end
+	for room, quota in extra or {} do
+		table.insert(quotas, { room = room, quota = quota })
+	end
+	for _, q in quotas do
+		local room, quota = q.room, q.quota
 		for size, count in quota do
 			for _ = 1, count do
 				local s = size
@@ -259,6 +332,9 @@ local function cleanup(run: Run)
 		player:SetAttribute("InHeist", false)
 		player:SetAttribute("Stack", "")
 		player:SetAttribute("StackSlots", 0)
+		player:SetAttribute("Hidden", false)
+		player:SetAttribute("Disguise", false)
+		player:SetAttribute("Skate", false)
 		local h = humanoid(player)
 		if h then
 			City.applyMovement(h)
@@ -273,7 +349,7 @@ local function finish(run: Run, reason: string)
 	end
 	local player = run.player
 	local police = reason == "police"
-	local payout = HeistRules.payout(HeistConfig, run.k, vanLoaded(run), police, run.first)
+	local payout = HeistRules.payout(HeistConfig, run.k, vanLoaded(run), police, run.first, run.closeCall)
 	local rep = HeistRules.rep(HeistConfig, run.chased)
 	local data = Data.get(player)
 	if data and run.id > data.Heists.LastId then
@@ -302,6 +378,8 @@ local function finish(run: Run, reason: string)
 		lines = lines,
 		gross = payout.gross,
 		policeTook = payout.policeTook,
+		closeCall = payout.closeCall,
+		night = run.night.name,
 		capped = payout.capped,
 		minimumAdded = payout.minimumAdded,
 		total = payout.total,
@@ -318,12 +396,30 @@ local function finish(run: Run, reason: string)
 	end
 end
 
-local function caught(run: Run)
+local function unhide(run: Run)
+	if run.hiding then
+		run.hiding = nil
+		run.player:SetAttribute("Hidden", false)
+		syncStack(run)
+	end
+end
+
+local function cancelPick(run: Run)
+	if run.pick then
+		run.pick = nil
+		event(run, { kind = "lockCancel" })
+	end
+end
+
+local function caught(run: Run, fromHide: boolean?)
 	local x, z = localPos(run)
 	if not x or not z then
 		return
 	end
+	unhide(run)
+	cancelPick(run)
 	-- the stack spills on the floor where you stood (inside the room you were in)
+	local geo = run.geo
 	local room = BankGeo.roomAt(geo, x, z)
 	local spilled = {}
 	for _, id in run.stack do
@@ -342,7 +438,14 @@ local function caught(run: Run)
 	run.immuneUntil = run.elapsed + HeistConfig.CaughtImmunity
 	local out = Bank.ThrownOut
 	teleport(run, out.x, out.z, Bank.Van.x, Bank.Van.z)
-	event(run, { kind = "caught", spilled = spilled, immune = HeistConfig.CaughtImmunity })
+	event(run, {
+		kind = "caught",
+		spilled = spilled,
+		immune = HeistConfig.CaughtImmunity,
+		fromX = x,
+		fromZ = z,
+		fromHide = fromHide == true,
+	})
 	raiseAlarm(run, 1)
 end
 
@@ -373,6 +476,37 @@ local function checkMovement(run: Run)
 	run.checkTime = now
 end
 
+-- Locked doors: you may only change rooms through a door that's open. Checked every tick
+-- (at most ~4.5 studs between ticks, so nobody skips a room).
+local function checkDoors(run: Run)
+	local root = rootPart(run.player)
+	if not root then
+		return
+	end
+	local p = root.Position - run.origin
+	local room = BankGeo.roomAt(run.geo, p.X, p.Z) or "Street"
+	if room == run.room or BankGeo.canPass(run.geo, run.room, room, run.locked) then
+		run.room = room
+		run.lastGood = root.Position
+		return
+	end
+	local back = run.lastGood
+	if back then
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.CFrame = CFrame.new(back) * root.CFrame.Rotation
+		run.checkPos = nil
+	end
+end
+
+local function hideSpotPoints(): { GuardBrain.Point }
+	local out = {}
+	for _, h in Bank.HideSpots do
+		table.insert(out, { x = h.x, z = h.z })
+	end
+	return out
+end
+local HIDE_POINTS = hideSpotPoints()
+
 local function tick(run: Run, dt: number)
 	if run.ended or not run.ready then
 		return
@@ -392,25 +526,94 @@ local function tick(run: Run, dt: number)
 		end
 	end
 
+	-- Pizza Night: after the pizza Gary patrols and Ron goes back to his chair
+	local pizza = run.pizzaLeft
+	if pizza then
+		run.pizzaLeft = pizza - dt
+		if (run.pizzaLeft :: number) <= 0 then
+			run.pizzaLeft = nil
+			for _, g in run.guards do
+				local def = guardDef(g.id)
+				if def and GuardsConfig.PizzaPosts[g.id] then
+					GuardBrain.setPost(g, def.post, nil)
+					if not def.post then
+						GuardBrain.wake(g)
+					end
+				end
+			end
+			event(run, { kind = "pizzaOver" })
+		end
+	end
+	-- Gadget timers
+	if run.skateUntil > 0 and run.elapsed >= run.skateUntil then
+		run.skateUntil = 0
+		run.player:SetAttribute("Skate", false)
+		syncStack(run)
+	end
+	if run.disguiseUntil > 0 and run.elapsed >= run.disguiseUntil then
+		run.disguiseUntil = 0
+		run.player:SetAttribute("Disguise", false)
+		event(run, { kind = "gadgetOver", gadget = "Mustache" })
+	end
+
 	checkMovement(run)
+	checkDoors(run)
 	local px, pz = localPos(run)
+	-- Hiding: stay in the spot (moving away = you came out)
+	local hiding = run.hiding
+	if hiding and px and pz then
+		local h = Bank.HideSpots[hiding]
+		if (h.x - px) ^ 2 + (h.z - pz) ^ 2 > 9 then
+			unhide(run)
+		end
+	end
+	-- Lock picking stops when you walk away from the door
+	local pick = run.pick
+	if pick and px and pz then
+		local door = BankGeo.doorRect(run.geo, pick.door)
+		if door then
+			local cx, cz = (door.x1 + door.x2) / 2, (door.z1 + door.z2) / 2
+			if (cx - px) ^ 2 + (cz - pz) ^ 2 > (HeistConfig.LockRange + 2) ^ 2 then
+				cancelPick(run)
+			end
+		end
+	end
+
+	local hidden = run.elapsed < run.immuneUntil or run.hiding ~= nil or disguised(run)
+	local detect = HeistRules.detectMultiplier(HeistConfig, stackSlots(run)) * (run.night.viewMul or 1)
+	local geo = run.geo
+
+	-- The hallway camera
+	for _, cam in run.cams do
+		if SecurityCam.step(cam, dt, geo, GuardsConfig.Camera, run.alarm, px, pz, hidden, detect) then
+			event(run, { kind = "camera", cam = cam.id })
+			raiseAlarm(run, 1)
+		end
+	end
+
 	local input: GuardBrain.Input = {
 		player = if px and pz
-			then { x = px, z = pz, slots = stackSlots(run), hidden = run.elapsed < run.immuneUntil }
+			then { x = px, z = pz, slots = stackSlots(run), hidden = hidden, hideSpot = run.hiding }
 			else nil,
-		detect = HeistRules.detectMultiplier(HeistConfig, stackSlots(run)),
+		detect = detect,
 		speedMul = HeistRules.guardSpeedMultiplier(HeistConfig, run.alarm),
 		noises = run.noises,
+		hideSpots = HIDE_POINTS,
+		waxRoom = run.night.waxRoom,
+		rng = function()
+			return rng:NextNumber()
+		end,
 	}
 	run.noises = {}
 	for _, g in run.guards do
 		for _, e in GuardBrain.step(g, dt, geo, GuardsConfig, input) do
 			if e.kind == "chase" then
 				run.chased = true
-				event(run, { kind = "spotted", guard = e.guard })
+				local gx, gz = g.x, g.z
+				event(run, { kind = "spotted", guard = e.guard, x = gx, z = gz })
 				raiseAlarm(run, 1)
 			elseif e.kind == "caught" then
-				caught(run)
+				caught(run, e.fromHide)
 				if run.ended then
 					return
 				end
@@ -437,8 +640,13 @@ local function tick(run: Run, dt: number)
 	for _, g in run.guards do
 		table.insert(snaps, GuardBrain.snapshot(g))
 	end
+	local camSnaps = {}
+	for _, cam in run.cams do
+		table.insert(camSnaps, SecurityCam.snapshot(cam))
+	end
 	local payload: Types.HeistTick = {
 		guards = snaps,
+		cams = camSnaps,
 		alarm = run.alarm,
 		alarmMax = HeistRules.alarmCap(HeistConfig, run.first),
 		police = run.police,
@@ -448,11 +656,24 @@ local function tick(run: Run, dt: number)
 	remote(Remotes.Names.HeistTick):FireClient(run.player, payload)
 end
 
-local function begin(run: Run)
+local function begin(run: Run, gadget: unknown?)
 	if run.ended or run.ready then
 		return
 	end
 	run.ready = true
+	-- The gadget: the one picked on the card, else the last one (AGAIN), if Rep allows
+	local data = Data.get(run.player)
+	if data and not run.first then
+		local want = if typeof(gadget) == "string" then gadget else data.Gadget
+		local def = Gadgets.get(want)
+		if def and data.Rep >= def.rep then
+			run.gadget = def.id
+			data.Gadget = def.id
+		else
+			run.gadget = Gadgets.Default
+		end
+	end
+	run.player:SetAttribute("HeistGadget", run.gadget or "")
 	local start = Bank.Start
 	teleport(run, start.x, start.z, start.x, start.z + 10)
 	syncStack(run)
@@ -467,7 +688,22 @@ local function begin(run: Run)
 	end
 end
 
-function Heist.start(player: Player)
+local function rollNight(player: Player, first: boolean): Nights.Night
+	local forced = nextNight[player]
+	nextNight[player] = nil
+	if first then
+		return Nights.get(Nights.Default) :: Nights.Night
+	end
+	if forced then
+		local n = Nights.get(forced)
+		if n then
+			return n
+		end
+	end
+	return Nights.List[rng:NextInteger(1, #Nights.List)]
+end
+
+function Heist.start(player: Player, again: boolean?)
 	if runs[player] then
 		return
 	end
@@ -488,10 +724,45 @@ function Heist.start(player: Player)
 	local k = HeistRules.heistValue(HeistConfig, income)
 	local origin = Vector3.new(HeistConfig.SlotBaseX + slot * HeistConfig.SlotSpacing, 0, 0)
 
+	local night = rollNight(player, first)
 	local guards = {}
+	local guardViews = {}
 	for _, def in GuardsConfig.Roster do
-		table.insert(guards, GuardBrain.new(def))
+		if not first or table.find(GuardsConfig.FirstHeistRoster, def.id) then
+			local g = GuardBrain.new(def)
+			if night.ronAwake and def.wakeAtAlarm then
+				GuardBrain.wake(g)
+			end
+			local pizzaPost = if night.pizzaSeconds then GuardsConfig.PizzaPosts[def.id] else nil
+			if pizzaPost then
+				g.x, g.z = pizzaPost.x, pizzaPost.z
+				GuardBrain.setPost(g, pizzaPost, false)
+				GuardBrain.setState(g, "Eat")
+			end
+			table.insert(guards, g)
+			table.insert(
+				guardViews,
+				{ id = def.id, name = def.name, color = def.color, scale = def.scale or 1 }
+			)
+		end
 	end
+	local locked: { [string]: boolean } = {}
+	local lockList: { [string]: number } = {}
+	local closed = {}
+	if not first then
+		for id, hits in Bank.Locks do
+			locked[id] = true
+			lockList[id] = hits
+			table.insert(closed, id)
+		end
+	end
+	local cams = {}
+	if not first then
+		for _, def in GuardsConfig.Cameras do
+			table.insert(cams, SecurityCam.new(def))
+		end
+	end
+	local card = not first and again ~= true
 
 	local run: Run = {
 		id = data.Heists.LastId + 1,
@@ -500,13 +771,29 @@ function Heist.start(player: Player)
 		origin = origin,
 		k = k,
 		first = first,
+		night = night,
+		card = card,
+		geo = BankGeo.withClosedDoors(baseGeo, closed),
+		locked = locked,
+		pick = nil,
+		keycard = if first then "none" else "desk",
+		hiding = nil,
+		room = "Street",
+		lastGood = nil,
+		cams = cams,
+		gadget = nil,
+		gadgetUsed = false,
+		disguiseUntil = 0,
+		skateUntil = 0,
+		pizzaLeft = night.pizzaSeconds,
+		closeCall = false,
 		capacity = HeistRules.capacity(HeistConfig, data.Gear.Backpack),
 		sneakers = data.Gear.Sneakers,
 		alarm = 0,
 		alarmClock = 0,
 		elapsed = 0,
 		police = nil,
-		items = rollItems(k, first),
+		items = rollItems(k, first, night.extraLoot),
 		stack = {},
 		van = {},
 		guards = guards,
@@ -536,23 +823,34 @@ function Heist.start(player: Player)
 	for _, item in run.items do
 		table.insert(items, { id = item.id, kind = item.kind, x = item.x, z = item.z, value = item.value })
 	end
-	local guardViews = {}
-	for _, def in GuardsConfig.Roster do
-		table.insert(guardViews, { id = def.id, name = def.name, color = def.color })
+	local gadgets = {}
+	for _, def in Gadgets.List do
+		table.insert(gadgets, { id = def.id, unlocked = data.Rep >= def.rep })
+	end
+	local camViews = {}
+	for _, cam in cams do
+		table.insert(camViews, { id = cam.id, x = cam.x, z = cam.z })
 	end
 	local beginPayload: Types.HeistBegin = {
 		id = run.id,
 		origin = { origin.X, origin.Y, origin.Z },
 		items = items,
 		guards = guardViews,
-		night = "Normal Night",
+		cams = camViews,
+		night = { id = night.id, name = night.name, text = night.text },
 		first = first,
 		k = k,
 		capacity = run.capacity,
+		card = card,
+		gadgets = gadgets,
+		gadget = data.Gadget,
+		locks = lockList,
+		keycard = run.keycard == "desk",
+		pizza = night.pizzaSeconds ~= nil,
 	}
 	remote(Remotes.Names.HeistBegin):FireClient(player, beginPayload)
 	-- Don't wait forever for the client: teleport anyway after the timeout.
-	task.delay(HeistConfig.StartTimeout, function()
+	task.delay(if card then HeistConfig.CardTimeout else HeistConfig.StartTimeout, function()
 		if runs[player] == run then
 			begin(run)
 		end
@@ -576,9 +874,29 @@ local function nearVan(run: Run): boolean
 	return (x - v.x) ^ 2 + (z - v.z) ^ 2 <= (HeistConfig.VanRange + 1) ^ 2
 end
 
+local function grabKeycard(run: Run)
+	if run.keycard ~= "desk" or run.hiding then
+		return
+	end
+	local x, z = localPos(run)
+	local card = Bank.Keycard
+	if not x or not z or (card.x - x) ^ 2 + (card.z - z) ^ 2 > (HeistConfig.KeycardRange + 1.5) ^ 2 then
+		return
+	end
+	if not BankGeo.lineOfSight(run.geo, x, z, card.x, card.z) then
+		return
+	end
+	run.keycard = "carried"
+	event(run, { kind = "keycard" })
+end
+
 local function grab(player: Player, itemId: unknown)
 	local run = activeRun(player)
-	if not run or typeof(itemId) ~= "number" then
+	if run and itemId == "keycard" then
+		grabKeycard(run)
+		return
+	end
+	if not run or typeof(itemId) ~= "number" or run.hiding then
 		return
 	end
 	local item = run.items[itemId]
@@ -592,7 +910,7 @@ local function grab(player: Player, itemId: unknown)
 	if (item.x - x) ^ 2 + (item.z - z) ^ 2 > (HeistConfig.GrabRange + 1.5) ^ 2 then
 		return
 	end
-	if not BankGeo.lineOfSight(geo, x, z, item.x, item.z) then
+	if not BankGeo.lineOfSight(run.geo, x, z, item.x, item.z) then
 		return
 	end
 	if stackSlots(run) + item.slots > run.capacity then
@@ -610,7 +928,7 @@ end
 
 local function throw(player: Player)
 	local run = activeRun(player)
-	if not run or #run.stack == 0 then
+	if not run or #run.stack == 0 or run.hiding then
 		return
 	end
 	local root = rootPart(player)
@@ -626,7 +944,7 @@ local function throw(player: Player)
 	dir = dir.Unit
 	local dist = HeistConfig.ThrowDistance
 	local tx, tz = x + dir.X * dist, z + dir.Z * dist
-	local f = BankGeo.clearFraction(geo, x, z, tx, tz)
+	local f = BankGeo.clearFraction(run.geo, x, z, tx, tz)
 	local travel = math.max(0, dist * f - 1)
 	local lx, lz = x + dir.X * travel, z + dir.Z * travel
 	local id = table.remove(run.stack) :: number
@@ -667,7 +985,161 @@ local function drive(player: Player)
 	if #run.stack > 0 then
 		load(player)
 	end
+	run.closeCall = HeistRules.isCloseCall(HeistConfig, run.police)
 	finish(run, "drive")
+end
+
+-- Hiding spots: HIDE in the nearest one in reach, or come out ------------------------------
+local function hide(player: Player)
+	local run = activeRun(player)
+	if not run then
+		return
+	end
+	if run.hiding then
+		unhide(run)
+		return
+	end
+	local x, z = localPos(run)
+	if not x or not z then
+		return
+	end
+	local best, bestD = nil, (HeistConfig.HideRange + 1.5) ^ 2
+	for i, h in Bank.HideSpots do
+		local d = (h.x - x) ^ 2 + (h.z - z) ^ 2
+		if d <= bestD and BankGeo.lineOfSight(run.geo, x, z, h.x, h.z) then
+			best, bestD = i, d
+		end
+	end
+	if not best then
+		return
+	end
+	cancelPick(run)
+	local h = Bank.HideSpots[best]
+	teleport(run, h.x, h.z, h.x + math.sin(h.yaw), h.z + math.cos(h.yaw))
+	run.hiding = best
+	player:SetAttribute("Hidden", true)
+	syncStack(run)
+	event(run, { kind = "hide", spot = best })
+end
+
+-- Locks: start picking, tap, or open the vault with the keycard -----------------------------
+local function openDoor(run: Run, doorId: string, how: string)
+	run.locked[doorId] = nil
+	run.pick = nil
+	local closed = {}
+	for id in run.locked do
+		table.insert(closed, id)
+	end
+	run.geo = BankGeo.withClosedDoors(baseGeo, closed)
+	event(run, { kind = "door", door = doorId, how = how })
+end
+
+local function newZone(pick: Pick)
+	pick.width = HeistRules.lockZoneWidth(HeistConfig, pick.hits)
+	pick.center = HeistRules.lockZoneCenter(pick.width, rng:NextNumber())
+end
+
+local function lock(player: Player, doorId: unknown)
+	local run = activeRun(player)
+	if not run or typeof(doorId) ~= "string" or not run.locked[doorId] or run.hiding then
+		return
+	end
+	local need = Bank.Locks[doorId]
+	local rect = BankGeo.doorRect(run.geo, doorId)
+	local x, z = localPos(run)
+	if not need or not rect or not x or not z then
+		return
+	end
+	local cx, cz = (rect.x1 + rect.x2) / 2, (rect.z1 + rect.z2) / 2
+	if (cx - x) ^ 2 + (cz - z) ^ 2 > (HeistConfig.LockRange + 1.5) ^ 2 then
+		return
+	end
+	if doorId == Bank.VaultDoor and run.keycard == "carried" then
+		run.keycard = "used"
+		openDoor(run, doorId, "keycard")
+		return
+	end
+	local now = serverNow()
+	local pick = run.pick
+	if not pick or pick.door ~= doorId then
+		local fresh: Pick = { door = doorId, start = now, hits = 0, center = 0.5, width = 0.3, lastTap = now }
+		newZone(fresh)
+		run.pick = fresh
+		event(run, {
+			kind = "lock",
+			door = doorId,
+			start = now,
+			center = fresh.center,
+			width = fresh.width,
+			hits = 0,
+			need = need,
+		})
+		return
+	end
+	if now - pick.lastTap < 0.12 then
+		return
+	end
+	pick.lastTap = now
+	if HeistRules.lockHit(HeistConfig, now - pick.start, pick.center, pick.width) then
+		pick.hits += 1
+		if pick.hits >= need then
+			openDoor(run, doorId, "pick")
+			return
+		end
+		newZone(pick)
+		event(run, {
+			kind = "lock",
+			door = doorId,
+			start = pick.start,
+			center = pick.center,
+			width = pick.width,
+			hits = pick.hits,
+			need = need,
+			hit = true,
+		})
+	else
+		table.insert(run.noises, { x = cx, z = cz, radius = HeistConfig.LockNoise })
+		event(run, { kind = "lockMiss", door = doorId, x = cx, z = cz, radius = HeistConfig.LockNoise })
+	end
+end
+
+-- Gadgets: one use per heist ----------------------------------------------------------------
+local function useGadget(player: Player)
+	local run = activeRun(player)
+	if not run or run.gadgetUsed or not run.gadget then
+		return
+	end
+	local def = Gadgets.get(run.gadget)
+	local x, z = localPos(run)
+	if not def or not x or not z then
+		return
+	end
+	if def.id == "Mustache" and stackSlots(run) > (def.maxSlots or 0) then
+		notice(player, string.format("Too much loot for a disguise! Carry %d or less.", def.maxSlots or 0))
+		return
+	end
+	run.gadgetUsed = true
+	if def.id == "SmokeBomb" then
+		local radius = def.radius or 0
+		for _, g in run.guards do
+			if (g.x - x) ^ 2 + (g.z - z) ^ 2 <= radius ^ 2 then
+				GuardBrain.blind(g, def.seconds)
+			end
+		end
+		for _, cam in run.cams do
+			if (cam.x - x) ^ 2 + (cam.z - z) ^ 2 <= radius ^ 2 then
+				cam.blind = def.seconds
+			end
+		end
+	elseif def.id == "Mustache" then
+		run.disguiseUntil = run.elapsed + def.seconds
+		player:SetAttribute("Disguise", true)
+	elseif def.id == "Skateboard" then
+		run.skateUntil = run.elapsed + def.seconds
+		player:SetAttribute("Skate", true)
+		syncStack(run)
+	end
+	event(run, { kind = "gadget", gadget = def.id, x = x, z = z, seconds = def.seconds, radius = def.radius })
 end
 
 -- Disconnect during a heist: the van's load is paid, whatever is on your back is lost.
@@ -688,6 +1160,19 @@ function Heist.isInHeist(player: Player): boolean
 end
 
 -- Admin helpers
+function Heist.adminSetNight(player: Player, id: string): string?
+	if id == "Random" then
+		nextNight[player] = nil
+		return "Random"
+	end
+	local n = Nights.get(id)
+	if n then
+		nextNight[player] = n.id
+		return n.name
+	end
+	return nil
+end
+
 function Heist.adminSetAlarm(player: Player, level: number)
 	local run = activeRun(player)
 	if run then
@@ -724,19 +1209,42 @@ function Heist.setup()
 	local allowThrow = RateLimit.new(L.Throw.rate, L.Throw.burst)
 	local allowLoad = RateLimit.new(L.Load.rate, L.Load.burst)
 	local allowDrive = RateLimit.new(L.Drive.rate, L.Drive.burst)
+	local allowHide = RateLimit.new(L.Hide.rate, L.Hide.burst)
+	local allowLock = RateLimit.new(L.Lock.rate, L.Lock.burst)
+	local allowGadget = RateLimit.new(L.Gadget.rate, L.Gadget.burst)
 
-	local function tryStart(player: Player)
+	local function tryStart(player: Player, again: unknown?)
 		if not runs[player] and allowStart(player) then
-			Heist.start(player)
+			Heist.start(player, again == true)
 		end
 	end
 	remote(Remotes.Names.HeistStart).OnServerEvent:Connect(tryStart)
-	City.onVanTouched(tryStart)
-	remote(Remotes.Names.HeistReady).OnServerEvent:Connect(function(player, id: unknown)
+	City.onVanTouched(function(player)
+		tryStart(player, false)
+	end)
+	remote(Remotes.Names.HeistReady).OnServerEvent:Connect(function(player, id: unknown, gadget: unknown)
 		local run = runs[player]
 		if run and allowReady(player) and id == run.id then
-			begin(run)
+			begin(run, gadget)
 		end
+	end)
+	remote(Remotes.Names.HeistHide).OnServerEvent:Connect(function(player)
+		if allowHide(player) then
+			hide(player)
+		end
+	end)
+	remote(Remotes.Names.HeistLock).OnServerEvent:Connect(function(player, doorId: unknown)
+		if allowLock(player) then
+			lock(player, doorId)
+		end
+	end)
+	remote(Remotes.Names.HeistGadget).OnServerEvent:Connect(function(player)
+		if allowGadget(player) then
+			useGadget(player)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		nextNight[player] = nil
 	end)
 	remote(Remotes.Names.HeistGrab).OnServerEvent:Connect(function(player, id: unknown)
 		if allowGrab(player) then

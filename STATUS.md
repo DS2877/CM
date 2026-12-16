@@ -1,6 +1,8 @@
 # STATUS – City of Thieves
 
-Senast uppdaterad: 16 dec 2026. Aktuell fas: **M1 – spelbar kupp (publicerad, version 47). Väntar på Philips test på iPhone innan M2.**
+Senast uppdaterad: 16 dec 2026. Aktuell fas: **M2 – rolig kupp (byggd). Väntar på Philips test "Är kuppen rolig?" (DESIGN.md §8) innan M3.**
+
+Philip testade M1: spelet fungerar och konceptet är bra, men det behövs mycket mer för att det ska bli kul. Därför M2 nu.
 
 Carrot Market är ersatt av City of Thieves (designdokumentet ligger i `DESIGN.md`).
 
@@ -67,7 +69,50 @@ Carrot Market är ersatt av City of Thieves (designdokumentet ligger i `DESIGN.m
 7. Tryck **AGAIN!**. Nu gäller hela larmet: vänta tills larmet når 5 (eller ⚙️ → Alarm 5) och se polisnedräkningen. Åk innan den tar slut, eller stanna kvar och se polisen ta halva lasten.
 8. Hämta Golden Toilet i Storage i första kuppen och kolla att du åker fast om Gary hinner ikapp när du bär mycket.
 
-## Avvikelser från designen (beslut)
+## M2 – Rolig kupp
+
+Allt nytt gäller från **andra kuppen**. Första kuppen är fortfarande den snälla (bara Gary, inga lås, ingen kamera, ingen polis).
+
+| Del | Status | Hur det testas |
+|---|---|---|
+| Före kuppen | Klar | Tryck **HEIST!** i staden. Medan banken byggs visas ett kort: kvällens namn och vad den gör, tre prylar att välja mellan (låsta visar hur mycket Rep som krävs) och **GO!**. **AGAIN!** hoppar över kortet och använder samma pryl, och kvällens namn visas stort när du kommer fram. |
+| Lås | Klar | Ytterdörren (2 träffar), bakdörren (4) och valvet (5) är låsta. Gå fram till dörren: knappen blir **PICK LOCK**. En stapel visas nere i mitten där en vit markör glider fram och tillbaka. Tryck **TAP!** (eller på stapeln) när markören är i det gröna. Det gröna krymper för varje träff. Miss: stapeln skakar, "Clank!" och en orange ring visar hur långt det hörs (24 studs), och vakter där inom går dit. Går du därifrån avbryts det. Kontorsfönstret är aldrig låst. |
+| Nyckelkortet | Klar | Ligger och lyser på Sleepy Steves skrivbord. **GRAB** tar det, och vid valvdörren står det då **OPEN**, som öppnar direkt. |
+| Sleepy Steve | Klar | Sover vid skrivbordet ("z"), ser ingenting och har inget synfält. Han vaknar bara av ljud i sitt eget rum (t.ex. något du kastar i kontoret), tittar runt i 10 s och somnar om. |
+| Big Ron | Klar | Sitter i lagret med ryggen mot rummet (📺, kort synfält mot väggen). När larmet når 2 reser han sig ("Big Ron got up!") och går lagret–hallen. Han är större än de andra. |
+| Kameran | Klar | Sitter på hallens östra vägg och sveper fram och tillbaka (rosa kägla). Står du i den i 1 s: "📷 CAMERA SAW YOU!" och larmet +1, högst var 15:e s (linsen lyser grön under tiden). Från larm 3 sveper den fortare. |
+| Gömställen | Klar | 2 i hallen (skåp, krukväxt), 1 i shop (låda), 1 i kontoret (skåp), 1 i lagret (låda). Nära ett står det **HIDE**. Du försvinner in och vakterna ser dig inte. **COME OUT** tar dig ut. En vakt som letar efter dig kollar närmaste gömställe med 25 % chans: "FOUND YOU!". |
+| Kvällarna | Klar | Slumpas varje kupp: **Normal Night**. **Blackout**: mörkt, vakterna har ficklampor och ser 30 % kortare. **Pizza Night**: Gary och Ron äter pizza vid disken (🍕, ser kort) i 60 s. **Fresh Floor Wax**: blank hall med skylt, du glider (svårt att stanna och svänga) och vakterna halkar när de springer. **Auction Day**: 2 extra stora byten i lagret, men Ron är vaken från start. |
+| Prylar | Klar | Lila knapp till vänster om THROW, en gång per kupp. **💨 Smoke Bomb** (0 Rep): vakter och kameran inom 12 studs ser inget i 4 s. **🥸 Fake Mustache** (20 Rep): vakterna tror att du jobbar där i 20 s så länge du bär högst 2 platser. **🛹 Skateboard** (60 Rep): full fart i 5 s oavsett last. Mustasch och skateboard syns på gubben. |
+| Känslan (§6) | Klar | Bytet hoppar i en båge upp på traven. Vid LOAD VAN flyger bytena in ett och ett allt fortare, värdet tickar upp och bilen sjunker på fjädringen. Synfältet går gult→orange medan "?" fylls. Upptäckt: kameran fryser 0,15 s, "!" och skärmkanten blinkar röd **åt det håll vakten står**. Fast: du flyger i slow motion i en båge och landar i soptunnan utanför (locket slår upp). Polis: röda och blå ljus blinkar på gatan och skärmkanterna pulserar rött/blått. Åker du med under 5 s kvar: "CLOSE CALL!" i slow motion och +10 % (inom taket på 200 %). |
+| Utan ljud | Klar | Vakter utanför skärmen syns som pulserande ringar i skärmkanten när de går. Ljud du gör (kast, missat lås) ritas som en ring på golvet. Vibration vid upptäckt, fast, låsträff, miss, polis och CLOSE CALL (på telefoner som stöder det). |
+| ADMIN | Klar | Nytt: **+50 Rep** (lås upp prylar), **Night: …** (tryck för att välja nästa kupps kväll: Random → Normal → Blackout → Pizza → Wax → Auction). Larm 2 väcker Ron. "Guard brain" visar nu också Steve och Ron. |
+
+### Så testar du M2 på iPhone (testet i DESIGN.md §8)
+
+1. Har du redan gjort första kuppen räcker det att trycka **HEIST!**. Annars: ⚙️ → **Skip 1st heist**.
+2. Kortet visas: läs kvällen, välj **Smoke Bomb**, tryck **GO!**.
+3. Prova tre vägar in: ytterdörren (2 träffar, Gary i shop), bakdörren på vänster sida (4 träffar, rakt in i lagret med Ron) och kontorsfönstret på höger sida (inget lås, Steve sover, nyckelkortet på skrivbordet).
+4. Ta nyckelkortet, smyg över hallen när kameran tittar bort och öppna valvet (OPEN).
+5. Låt en vakt jaga dig och göm dig i ett skåp. Kasta något i kontoret och se Steve vakna.
+6. Testa kvällarna med ⚙️ → **Night: …** och sedan HEIST. Ge dig **+50 Rep** två gånger för att låsa upp alla prylar.
+7. Spela sedan tio kupper i rad och svara på de fem frågorna i DESIGN.md §8 ("Är kuppen rolig?"). Fyra av fem ska stämma innan M3.
+
+### Beslut i M2 (avvikelser och tolkningar)
+
+| Beslut | Varför |
+|---|---|
+| Lås, kamera, nyckelkort, Steve och Ron finns inte i första kuppen. | Designen: "I första kuppen finns bara Gary". Lås kommer i "andra kuppen" (§5). |
+| Låsets markör styrs av serverns klocka och en tryckning räknas om markören var grön någon gång de senaste 0,25 s. | Servern bestämmer, men en telefon med fördröjning ska inte straffas. |
+| En sovande Steve hör bara ljud i kontoret. Ron hör ljud som vanligt (han undersöker och sätter sig sedan igen). | Designen nämner bara Steves rum. Ron sitter men är vaken. |
+| Pizza- och sittande vakter ser 35 % så långt. | Annars ser de dig rakt över disken och pizzan blir ingen fördel. |
+| Gömställen kan användas med last på ryggen, men du kan inte ta, kasta eller dyrka medan du gömmer dig. | Enklast. Traven syns inte inne i gömstället. |
+| Rökbomben blindar även kameran. | Det känns rätt och gör bomben användbar i hallen. |
+| Fresh Floor Wax: du glider genom att rörelsen tar fart och bromsar långsamt i hallen. Vakterna vänder långsamt och springer 20 % långsammare där. | Roblox gubbar glider inte på hal is av sig själva. |
+| Vakter har nycklar: deras vägar går genom låsta dörrar, men stängda dörrar blockerar sikt, kast och GRAB. | Vakterna ska aldrig fastna. |
+| Fake Mustache slutar fungera om du bär mer än 2 platser (den sitter kvar men lurar ingen). Har du för mycket när du trycker sparas prylen. | Designen: "så länge du bär högst 2 platser". |
+
+## Avvikelser från designen (beslut, M0–M1)
 
 | Avvikelse | Varför |
 |---|---|
@@ -75,7 +120,7 @@ Carrot Market är ersatt av City of Thieves (designdokumentet ligger i `DESIGN.m
 | Spelet heter City of Thieves i spelet (designens arbetsnamn är Rob the City!). | Namnet du angav överst. |
 | Grenen heter `claude/kind-dijkstra-h55hns`. | Sessionen får bara pusha till den grenen. |
 | Arkivtaggen heter `archive/carrot-market` och skapades av Philip. | Det är Carrot Market som arkiveras, och sessionen får inte skapa taggar. |
-| Alla dörrar, bakdörren, fönstret och valvet är öppna i M1. | Lås och nyckelkort hör till M2. |
+| Alla dörrar, bakdörren, fönstret och valvet var öppna i M1. | Lås och nyckelkort kom i M2. |
 | Ett räddat byte ställs tillbaka på sin ursprungliga plats. | Enklast och tydligast: du "betalar" med tid, inte med att bytet försvinner. |
 | Vakter lämnar aldrig banken. Springer du ut stannar de innanför närmaste ytterdörr. | Bilen ska kännas säker. |
 | Kameran tittar snett uppifrån under kuppen, och man kan inte hoppa. | Synfälten måste synas. Hopp behövs aldrig och väggarna är låga. |
@@ -94,13 +139,14 @@ Carrot Market är ersatt av City of Thieves (designdokumentet ligger i `DESIGN.m
 
 | Vad | När |
 |---|---|
-| Steve, Ron, kameran, lås, gömställen, kvällarna, prylarna och all känsla i §6 (frysning, slow motion, soptunna, CLOSE CALL, vibrationer, fotstegsringar) | M2 |
 | Ställen, nivåer, uppgraderingar (Backpack/Sneakers finns redan i datan och i reglerna) | M3 |
 | Gänget, offline-inkomst, välkomstkort, stjärnor | M4 |
 | Första tio minuterna, troférummet, Frank, nästa mål | M5 |
 | Ljud som saknas (spelet låter ändå, med lånade ljud): Spotted ("!"), Police (siren), Caught (boing/soptunna), Denied. Ikoner för Cash/Rep (emoji används). | Ladda upp och lägg in i `Config/Assets.luau` |
-| Admin: välj kväll, hoppa fram 1 h/10 h, öppna Frank | När kvällar (M2), offline (M4) och Frank (M5) finns |
+| Admin: hoppa fram 1 h/10 h, öppna Frank | När offline (M4) och Frank (M5) finns |
+| Medhjälpare på kortet före kuppen och stjärnor | M4 (gänget och Efterlyst) |
+| Ljud för lås (klick/klonk), kamera, rökbomb och soptunna (lånade ljud används nu) | Ladda upp och lägg in i `Config/Assets.luau` |
 
 ## Inte testat här
 
-Jag kan inte köra Roblox i den här miljön. Allt är kontrollerat med StyLua, Selene, Lune-testerna (regler, siktlinjer, vakternas lägen, Garys runda, vägar mellan rum, simuleringen) och ett Rojo-bygge, men själva spelkänslan och mobilknapparna behöver ditt test på iPhone.
+Jag kan inte köra Roblox i den här miljön. Allt är kontrollerat med StyLua, Selene, Lune-testerna (regler, siktlinjer, vakternas lägen, Garys och Rons rundor, Steve som sover och vaknar, gömställen, rökbomb, vax, kameran, låsets markör, CLOSE CALL, stängda dörrar, simuleringen), en Luau-typkontroll (luau-lsp) och ett Rojo-bygge. Själva spelkänslan, kortet, låsstapeln och glidandet behöver ditt test på iPhone.

@@ -69,6 +69,46 @@ function BankGeo.new(bank: any): Geo
 	return { walls = walls, rooms = bank.Rooms, doors = bank.Doors, links = links }
 end
 
+-- The rectangle a closed door fills in its wall.
+function BankGeo.doorRect(geo: Geo, doorId: string): Rect?
+	for _, door in geo.doors do
+		if door.id == doorId then
+			local half = door.width / 2
+			if door.axis == "x" then
+				return { x1 = door.x - half, x2 = door.x + half, z1 = door.z - 0.5, z2 = door.z + 0.5 }
+			end
+			return { x1 = door.x - 0.5, x2 = door.x + 0.5, z1 = door.z - half, z2 = door.z + half }
+		end
+	end
+	return nil
+end
+
+-- The same bank with these doors shut: they block sight, throws and grabs like walls.
+-- (Guards have keys: their door-to-door paths still go through.)
+function BankGeo.withClosedDoors(geo: Geo, closed: { string }): Geo
+	local walls = table.clone(geo.walls)
+	for _, id in closed do
+		local r = BankGeo.doorRect(geo, id)
+		if r then
+			table.insert(walls, r)
+		end
+	end
+	return { walls = walls, rooms = geo.rooms, doors = geo.doors, links = geo.links }
+end
+
+-- Can you step from room `a` to room `b` ("Street" = outside) through a door that isn't locked?
+function BankGeo.canPass(geo: Geo, a: string, b: string, locked: { [string]: boolean }): boolean
+	if a == b then
+		return true
+	end
+	for _, link in geo.links[a] or {} do
+		if link.to == b and not locked[link.door.id] then
+			return true
+		end
+	end
+	return false
+end
+
 -- Does the segment (ax, az) -> (bx, bz) cross the rectangle? (Liang–Barsky clipping)
 function BankGeo.segmentHitsRect(ax: number, az: number, bx: number, bz: number, r: Rect): boolean
 	local dx, dz = bx - ax, bz - az

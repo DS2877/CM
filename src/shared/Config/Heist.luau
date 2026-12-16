@@ -40,6 +40,25 @@ local Heist = {
 	ThrowDistance = 14,
 	ThrowNoise = 18, -- guards within this hear the throw and go rescue the item
 	CaughtImmunity = 3, -- after being thrown out, guards can't see you for this long
+	HideRange = 4, -- HIDE from this close to a hiding spot
+	KeycardRange = 6,
+
+	-- Lock picking (DESIGN.md §2 "Lås"): a marker slides back and forth, tap in the green zone.
+	-- The server runs the marker from server time; the client draws the same formula.
+	LockRange = 6, -- PICK LOCK from this close to the door
+	LockPeriod = 1.4, -- seconds for the marker to go there and back
+	LockZone = 0.3, -- green zone width (fraction of the bar) on the first hit
+	LockShrink = 0.035, -- the zone shrinks this much per hit
+	LockMinZone = 0.14,
+	LockLatency = 0.25, -- a tap counts if the marker was green at any moment this long before it
+	LockNoise = 24, -- a miss is heard this far away
+
+	-- CLOSE CALL: drive off with less than this many seconds before the police: +10 %
+	CloseCallSeconds = 5,
+	CloseCallBonus = 0.1,
+
+	-- Pre-heist card (night, gadget, GO!). The server waits this long for GO! before starting.
+	CardTimeout = 45,
 
 	-- Running the heist
 	TickRate = 10, -- server heist/guard ticks per second
@@ -62,6 +81,9 @@ local Heist = {
 		Throw = { rate = 3, burst = 3 },
 		Load = { rate = 3, burst = 3 },
 		Drive = { rate = 1, burst = 2 },
+		Hide = { rate = 3, burst = 3 },
+		Lock = { rate = 6, burst = 4 },
+		Gadget = { rate = 2, burst = 2 },
 		Admin = { rate = 5, burst = 10 },
 	},
 }

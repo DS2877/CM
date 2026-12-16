@@ -1,12 +1,29 @@
 --!strict
 -- Guards (DESIGN.md §2 "Vakterna"). Speeds in studs/s, times in seconds, angles in degrees.
 
+-- A post is where a guard sits or sleeps while he isn't awake (Steve's desk, Ron's chair, the
+-- pizza table). state: "Sleep" sees nothing, "Seated" / "Eat" see only SeatedViewMul as far.
+export type Post = { x: number, z: number, yaw: number, state: string }
+
 export type GuardDef = {
 	id: string,
 	name: string,
 	start: { number }, -- x, z
-	route: { { number } }, -- patrol waypoints (x, z), walked in a loop
+	route: { { number } }, -- patrol waypoints (x, z), walked in a loop once awake
 	color: { number }, -- uniform
+	scale: number?, -- body size (Big Ron is big)
+	post: Post?, -- sits/sleeps here until woken (Ron: alarm WakeAtAlarm)
+	wakeAtAlarm: number?,
+	hearsOnlyRoom: string?, -- only hears noises in this room (Sleepy Steve)
+	searchTime: number?, -- overrides SearchTime
+}
+
+export type CameraDef = {
+	id: string,
+	x: number,
+	z: number,
+	yaw: number, -- middle of the sweep, radians (facing (sin yaw, cos yaw))
+	sweep: number, -- degrees to each side
 }
 
 local Guards = {
@@ -33,7 +50,38 @@ local Guards = {
 	ArriveDistance = 0.6,
 	RepathEvery = 0.5,
 
-	-- M1: only Gary. Steve and Ron come in M2.
+	-- Posts and sleepers
+	SeatedViewMul = 0.35, -- a seated / eating guard is busy: he sees this fraction as far
+	CheckHideChance = 0.25, -- a searching guard checks the nearest hiding spot this often
+
+	-- Fresh Floor Wax night: in the waxed room guards turn slowly and slip when they run
+	WaxTurnMul = 0.25,
+	WaxChaseMul = 0.8,
+
+	-- The first heist ever has only these guards
+	FirstHeistRoster = { "Gary" },
+
+	-- Security camera in the hallway (DESIGN.md §2 "Pantbanken")
+	Camera = {
+		ViewRange = 20,
+		ViewAngle = 36,
+		SeeTime = 1, -- seconds in the light before the alarm goes up
+		Cooldown = 15, -- at most once per this many seconds
+		Decay = 2, -- meter drains this fast when you're out of the light
+		Period = 6, -- seconds for one full sweep back and forth
+		FastPeriod = 3.5, -- from FastAtAlarm
+		FastAtAlarm = 3,
+	},
+	Cameras = {
+		{ id = "Cam", x = 71, z = 28, yaw = -math.pi / 2, sweep = 38 },
+	} :: { CameraDef },
+
+	-- Pizza Night: Gary and Ron eat at the shop counter first
+	PizzaPosts = {
+		Gary = { x = 14.5, z = 11.5, yaw = math.pi / 2, state = "Eat" },
+		Ron = { x = 29.5, z = 11.5, yaw = -math.pi / 2, state = "Eat" },
+	} :: { [string]: Post },
+
 	Roster = {
 		{
 			id = "Gary",
@@ -51,6 +99,40 @@ local Guards = {
 				{ 22, 28 },
 				{ 22, 19 },
 				{ 8, 18 },
+			},
+		},
+		{
+			-- Sleeps at his desk. Wakes up from noise in the office, looks around 10 s, sleeps again.
+			id = "Steve",
+			name = "Sleepy Steve",
+			start = { 60, 18 },
+			color = { 110, 150, 90 },
+			post = { x = 60, z = 18, yaw = math.pi, state = "Sleep" },
+			hearsOnlyRoom = "Office",
+			searchTime = 10,
+			route = { { 60, 18 } },
+		},
+		{
+			-- Sits in storage with his back to the room until the alarm reaches 2, then patrols
+			-- storage and the hallway.
+			id = "Ron",
+			name = "Big Ron",
+			start = { 26, 53 },
+			color = { 150, 70, 70 },
+			scale = 1.25,
+			post = { x = 26, z = 53, yaw = 0, state = "Seated" },
+			wakeAtAlarm = 2,
+			route = {
+				{ 26, 50 },
+				{ 36, 44 },
+				{ 36, 37 },
+				{ 22, 36 },
+				{ 22, 28 },
+				{ 40, 28 },
+				{ 22, 28 },
+				{ 22, 36 },
+				{ 8, 40 },
+				{ 8, 50 },
 			},
 		},
 	} :: { GuardDef },

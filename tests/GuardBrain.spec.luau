@@ -153,5 +153,128 @@ return function()
 	-- Snapshot shape
 	local snap = GuardBrain.snapshot(gary)
 	A.eq(snap[1], "Gary")
-	A.eq(#snap, 6)
+	A.eq(#snap, 7)
+
+	local function byId(id: string): any
+		for _, def in Guards.Roster do
+			if def.id == id then
+				return def
+			end
+		end
+		error("no guard " .. id)
+	end
+	local function hasEvent(events: { any }, kind: string): any
+		for _, e in events do
+			if e.kind == kind then
+				return e
+			end
+		end
+		return nil
+	end
+
+	-- Sleepy Steve: asleep at his desk, sees nothing even right in front of him
+	local steve = GuardBrain.new(byId("Steve"))
+	A.eq(steve.state, "Sleep")
+	run(steve, 2, input(60, 14))
+	A.eq(steve.state, "Sleep", "asleep: sees nothing")
+	-- a noise in the hallway (in range) doesn't wake him; one in the office does
+	local hall = input(nil)
+	hall.noises = { { x = 58, z = 27, radius = 24 } }
+	run(steve, 0.1, hall)
+	A.eq(steve.state, "Sleep", "only hears his own room")
+	local office = input(nil)
+	office.noises = { { x = 50, z = 10, radius = 24 } }
+	run(steve, 0.1, office)
+	A.eq(steve.state, "Search", "woken up")
+	local noCheck = input(nil)
+	noCheck.rng = function()
+		return 0.99
+	end
+	run(steve, 9.5, noCheck)
+	A.eq(steve.state, "Search", "looks around for 10 s")
+	run(steve, 3, noCheck)
+	A.eq(steve.state, "Sleep", "back to sleep at the desk")
+
+	-- Big Ron: seated with his back to the room. Doesn't see you behind him; wakes at alarm 2.
+	local ron = GuardBrain.new(byId("Ron"))
+	A.eq(ron.state, "Seated")
+	run(ron, 2, input(26, 46))
+	A.eq(ron.state, "Seated", "back to the room")
+	GuardBrain.wake(ron)
+	A.eq(ron.state, "Patrol")
+	px, pz = ron.x, ron.z
+	for _ = 1, 600 do
+		GuardBrain.step(ron, DT, geo, Guards, input(nil))
+		A.truthy(BankGeo.lineOfSight(geo, px, pz, ron.x, ron.z), "Ron walked through a wall")
+		local room = BankGeo.roomAt(geo, ron.x, ron.z)
+		A.truthy(
+			room == "Storage" or room == "Hallway",
+			"Ron patrols storage/hallway, got " .. tostring(room)
+		)
+		px, pz = ron.x, ron.z
+	end
+
+	-- A seated guard only sees a short way (busy eating)
+	local eater = guardAt(10, 5, 0)
+	GuardBrain.setPost(eater, { x = 10, z = 5, yaw = 0, state = "Eat" }, false)
+	run(eater, 0.5, input(nil))
+	A.eq(eater.state, "Eat", "walks to the pizza and eats")
+	run(eater, 0.5, input(10, 18))
+	A.eq(eater.state, "Eat", "13 studs away: too busy to notice")
+	run(eater, 0.3, input(10, 9))
+	A.eq(eater.state, "Suspicious", "4 studs away: noticed")
+	-- after the pizza he patrols
+	eater = guardAt(10, 5, 0)
+	GuardBrain.setPost(eater, { x = 10, z = 5, yaw = 0, state = "Eat" }, false)
+	run(eater, 0.2, input(nil))
+	GuardBrain.setPost(eater, nil, true)
+	A.eq(eater.state, "Patrol")
+
+	-- Smoke bomb: blind for 4 s, can't see or catch
+	g = guardAt(10, 5, 0)
+	GuardBrain.blind(g, 4)
+	run(g, 3, input(10, 14))
+	A.eq(g.state, "Patrol", "blind")
+	A.eq(GuardBrain.snapshot(g)[7], 0, "no cone while blind")
+	run(g, 2, input(10, 14))
+	A.truthy(g.state ~= "Patrol", "sees again after 4 s")
+
+	-- Searching guard checks the nearest hiding spot (25 %): finds you there
+	local spots = {}
+	for _, h in Bank.HideSpots do
+		table.insert(spots, { x = h.x, z = h.z })
+	end
+	g = guardAt(30, 27, 0) -- in the hallway, nearest spot is the plant at (40, 30.5)
+	GuardBrain.setState(g, "Search")
+	local hiding = input(40, 30.5)
+	hiding.player.hidden = true
+	hiding.player.hideSpot = 2
+	hiding.hideSpots = spots
+	hiding.rng = function()
+		return 0.1
+	end
+	ev = run(g, 4, hiding)
+	local found = hasEvent(ev, "caught")
+	A.truthy(found and found.fromHide, "pulled out of the plant")
+	-- unlucky roll: he doesn't check, you stay hidden
+	g = guardAt(30, 27, 0)
+	GuardBrain.setState(g, "Search")
+	hiding.rng = function()
+		return 0.5
+	end
+	ev = run(g, 6, hiding)
+	A.falsy(hasEvent(ev, "caught"), "75 %: not checked")
+	A.eq(g.state, "Patrol")
+
+	-- Wax: a guard chasing down the hallway slips (slower) and turns slowly
+	local dry, wet = guardAt(6, 28, math.pi / 2), guardAt(6, 28, math.pi / 2)
+	for _, guard in { dry, wet } do
+		GuardBrain.setState(guard, "Chase")
+		guard.target = { x = 60, z = 28 }
+	end
+	local waxed = input(nil)
+	waxed.waxRoom = "Hallway"
+	run(dry, 1, input(nil))
+	run(wet, 1, waxed)
+	A.truthy(wet.x < dry.x - 1, "slips on the wax")
 end

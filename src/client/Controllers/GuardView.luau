@@ -1,6 +1,9 @@
 --!strict
 -- Draws the guards from the server's 10 Hz snapshots, smoothed: a blocky guard, the vision cone
 -- on the floor (clipped by walls; yellow -> orange -> red) and "?" / "!" above the head.
+-- M2: Steve asleep (💤), Ron seated, eating guards (🍕), the hallway camera and its sweeping
+-- cone, flashlights in the Blackout, and footstep rings at the screen edge for guards you can't
+-- see (DESIGN.md §6 "Utan ljud").
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local GuardsConfig = require(Shared.Config.Guards)
 local HeistConfig = require(Shared.Config.Heist)
+local Bank = require(Shared.Config.Bank)
 local BankGeo = require(Shared.BankGeo)
 local HeistRules = require(Shared.HeistRules)
 
@@ -17,7 +21,7 @@ local SEGMENTS = 8
 local CONE_Y = 0.35
 local TICK = 1 / HeistConfig.TickRate
 
-type Snap = { x: number, z: number, yaw: number, state: string, meter: number }
+type Snap = { x: number, z: number, yaw: number, state: string, meter: number, range: number }
 
 type View = {
 	model: Model,
@@ -28,11 +32,35 @@ type View = {
 	mark: TextLabel,
 	fill: Frame,
 	brain: TextLabel,
+	scale: number,
+	ring: Frame, -- footstep ring at the screen edge
+	stepClock: number,
+	lastX: number,
+	lastZ: number,
+}
+
+type CamView = {
+	x: number,
+	z: number,
+	wedges: { WedgePart },
+	fromYaw: number?,
+	toYaw: number?,
+	meter: number,
+	cooling: boolean,
+	blind: boolean,
+	recv: number,
+	lens: Part,
+}
+
+export type Options = {
+	viewMul: number, -- the night's view multiplier (Blackout 0.7)
+	dark: boolean, -- Blackout: guards carry flashlights
 }
 
 export type Handle = {
-	update: (snaps: { { any } }) -> (),
+	update: (snaps: { { any } }, cams: { { any } }?) -> (),
 	render: () -> (),
+	positionOf: (id: string) -> Vector3?,
 	destroy: () -> (),
 }
 
@@ -63,7 +91,7 @@ local function block(
 	return p
 end
 
-local function buildGuard(def: any, parent: Instance): (Model, TextLabel, Frame, TextLabel)
+local function buildGuard(def: any, parent: Instance, blackout: boolean): (Model, TextLabel, Frame, TextLabel)
 	local model = Instance.new("Model")
 	model.Name = "Guard_" .. def.id
 	local uniform = rgb(def.color)
@@ -99,14 +127,27 @@ local function buildGuard(def: any, parent: Instance): (Model, TextLabel, Frame,
 			CFrame.new(-0.6, 4.1, -0.8),
 		},
 	}
+	local scale = def.scale or 1
 	for _, entry in parts do
-		entry[1].CFrame = entry[2]
+		local p = entry[1]
+		local cf = entry[2]
+		p.Size *= scale
+		p.CFrame = CFrame.new(cf.Position * scale) * cf.Rotation
 	end
 	local head = model:FindFirstChild("Head") :: Part
+	if blackout then
+		local torch = Instance.new("SpotLight")
+		torch.Range = GuardsConfig.ViewRange
+		torch.Angle = GuardsConfig.ViewAngle
+		torch.Brightness = 3
+		torch.Color = Color3.fromRGB(255, 240, 190)
+		torch.Face = Enum.NormalId.Front
+		torch.Parent = head
+	end
 
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromOffset(70, 90)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 3.4, 0)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 3.4 * (def.scale or 1), 0)
 	gui.LightInfluence = 0
 	gui.AlwaysOnTop = true
 	gui.Parent = head
@@ -178,58 +219,188 @@ local function lerpAngle(a: number, b: number, t: number): number
 	return a + d * t
 end
 
-function GuardView.create(defs: { any }, origin: Vector3, geo: any, parent: Instance): Handle
+local function newWedges(folder: Instance): { WedgePart }
+	local wedges = {}
+	for _ = 1, SEGMENTS * 2 do
+		local w = Instance.new("WedgePart")
+		w.Anchored = true
+		w.CanCollide = false
+		w.CanQuery = false
+		w.CastShadow = false
+		w.Material = Enum.Material.Neon
+		w.Transparency = 1
+		w.Parent = folder
+		table.insert(wedges, w)
+	end
+	return wedges
+end
+
+-- Fill a cone of `range` studs and `half` radians each side, clipped by the walls in `geo`.
+local function drawCone(
+	wedges: { WedgePart },
+	origin: Vector3,
+	geo: any,
+	x: number,
+	z: number,
+	yaw: number,
+	half: number,
+	range: number,
+	color: Color3,
+	transparency: number
+)
+	if range <= 0.05 then
+		for _, w in wedges do
+			w.Transparency = 1
+		end
+		return
+	end
+	local apex = origin + Vector3.new(x, CONE_Y, z)
+	local points = {}
+	for i = 0, SEGMENTS do
+		local a = yaw - half + (2 * half) * i / SEGMENTS
+		local ex, ez = x + math.sin(a) * range, z + math.cos(a) * range
+		local f = BankGeo.clearFraction(geo, x, z, ex, ez)
+		table.insert(points, origin + Vector3.new(x + (ex - x) * f, CONE_Y, z + (ez - z) * f))
+	end
+	for i = 1, SEGMENTS do
+		local w0, w1 = wedges[i * 2 - 1], wedges[i * 2]
+		w0.Color, w1.Color = color, color
+		w0.Transparency, w1.Transparency = transparency, transparency
+		triangle(apex, points[i], points[i + 1], w0, w1)
+	end
+end
+
+local function buildCamera(cam: any, origin: Vector3, parent: Instance): Part
+	local body = block(parent, "Camera", Vector3.new(1.4, 1.2, 2.2), Color3.fromRGB(60, 60, 70))
+	body.CFrame = CFrame.new(origin + Vector3.new(cam.x, Bank.WallHeight - 1, cam.z))
+	local lens =
+		block(parent, "Lens", Vector3.new(0.8, 0.8, 0.3), Color3.fromRGB(255, 60, 60), Enum.PartType.Ball)
+	lens.Material = Enum.Material.Neon
+	lens.CFrame = body.CFrame
+	local pole = block(parent, "Pole", Vector3.new(0.3, 1.5, 0.3), Color3.fromRGB(40, 40, 45))
+	pole.CFrame = body.CFrame + Vector3.new(0, 1.2, 0)
+	return lens
+end
+
+function GuardView.create(
+	defs: { any },
+	camDefs: { any },
+	origin: Vector3,
+	getGeo: () -> any,
+	parent: Instance,
+	opts: Options
+): Handle
 	local views: { [string]: View } = {}
 	local folder = Instance.new("Folder")
 	folder.Name = "Guards"
 	folder.Parent = parent
+	local player = Players.LocalPlayer
+
+	-- Footstep rings for guards off screen
+	local edgeGui = Instance.new("ScreenGui")
+	edgeGui.Name = "GuardSteps"
+	edgeGui.IgnoreGuiInset = true
+	edgeGui.ResetOnSpawn = false
+	edgeGui.DisplayOrder = 2
+	edgeGui.Parent = player:WaitForChild("PlayerGui")
+
 	for _, def in defs do
-		local model, mark, fill, brain = buildGuard(def, folder)
-		local wedges = {}
-		for _ = 1, SEGMENTS * 2 do
-			local w = Instance.new("WedgePart")
-			w.Anchored = true
-			w.CanCollide = false
-			w.CanQuery = false
-			w.CastShadow = false
-			w.Material = Enum.Material.Neon
-			w.Transparency = 1
-			w.Parent = folder
-			table.insert(wedges, w)
-		end
+		local model, mark, fill, brain = buildGuard(def, folder, opts.dark)
+		local ring = Instance.new("Frame")
+		ring.AnchorPoint = Vector2.new(0.5, 0.5)
+		ring.Size = UDim2.fromOffset(26, 26)
+		ring.BackgroundTransparency = 1
+		ring.Visible = false
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(1, 0)
+		corner.Parent = ring
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = 3
+		stroke.Color = rgb(def.color):Lerp(Color3.new(1, 1, 1), 0.3)
+		stroke.Parent = ring
+		ring.Parent = edgeGui
 		views[def.id] = {
 			model = model,
-			wedges = wedges,
+			wedges = newWedges(folder),
 			from = nil,
 			to = nil,
 			recv = 0,
 			mark = mark,
 			fill = fill,
 			brain = brain,
+			scale = def.scale or 1,
+			ring = ring,
+			stepClock = 0,
+			lastX = 0,
+			lastZ = 0,
 		}
 	end
 
-	local player = Players.LocalPlayer
+	local camViews: { [string]: CamView } = {}
+	for _, cam in camDefs do
+		camViews[cam.id] = {
+			x = cam.x :: number,
+			z = cam.z :: number,
+			wedges = newWedges(folder),
+			fromYaw = nil,
+			toYaw = nil,
+			meter = 0,
+			cooling = false,
+			blind = false,
+			recv = 0,
+			lens = buildCamera(cam, origin, folder),
+		}
+	end
+
 	local handle: Handle = {
-		update = function(snaps)
+		update = function(snaps, cams)
 			local now = os.clock()
 			for _, s in snaps do
 				local v = views[s[1]]
 				if v then
-					local snap: Snap = { x = s[2], z = s[3], yaw = s[4], state = s[5], meter = s[6] }
+					local snap: Snap = {
+						x = s[2],
+						z = s[3],
+						yaw = s[4],
+						state = s[5],
+						meter = s[6],
+						range = s[7] or GuardsConfig.ViewRange,
+					}
 					v.from = v.to or snap
 					v.to = snap
 					v.recv = now
 				end
 			end
+			for _, c in cams or {} do
+				local cv = camViews[c[1]]
+				if cv then
+					cv.fromYaw = cv.toYaw or c[2]
+					cv.toYaw = c[2]
+					cv.meter = c[3]
+					cv.cooling = c[4] == 1
+					cv.blind = c[5] == 1
+					cv.recv = now
+				end
+			end
+		end,
+		positionOf = function(id: string): Vector3?
+			local v = views[id]
+			local to = v and v.to
+			if to then
+				return origin + Vector3.new(to.x, 0, to.z)
+			end
+			return nil
 		end,
 		render = function()
 			local now = os.clock()
+			local geo = getGeo()
 			local slotsAttr = player:GetAttribute("StackSlots")
 			local slots = if typeof(slotsAttr) == "number" then slotsAttr else 0
-			local range = GuardsConfig.ViewRange * HeistRules.detectMultiplier(HeistConfig, slots)
+			local detect = HeistRules.detectMultiplier(HeistConfig, slots) * opts.viewMul
 			local half = math.rad(GuardsConfig.ViewAngle) / 2
 			local showBrain = player:GetAttribute("ShowBrain") == true
+			local camera = workspace.CurrentCamera
+			local screen = if camera then camera.ViewportSize else Vector2.new(1, 1)
 			for _, v in views do
 				local from, to = v.from, v.to
 				if from and to then
@@ -237,11 +408,47 @@ function GuardView.create(defs: { any }, origin: Vector3, geo: any, parent: Inst
 					local x = from.x + (to.x - from.x) * t
 					local z = from.z + (to.z - from.z) * t
 					local yaw = lerpAngle(from.yaw, to.yaw, t)
-					local pos = origin + Vector3.new(x, 0.3, z)
+					local state = to.state
+					local sitting = state == "Sleep" or state == "Seated" or state == "Eat"
+					local pos = origin + Vector3.new(x, if sitting then -0.9 * v.scale else 0.3, z)
 					v.model:PivotTo(CFrame.lookAt(pos, pos + Vector3.new(math.sin(yaw), 0, math.cos(yaw))))
 
+					-- Footsteps: a ring at the screen edge when he walks off screen
+					local moved = math.sqrt((x - v.lastX) ^ 2 + (z - v.lastZ) ^ 2)
+					v.lastX, v.lastZ = x, z
+					v.stepClock += moved
+					if camera then
+						local sp, onScreen = camera:WorldToViewportPoint(pos + Vector3.new(0, 3, 0))
+						local inView = onScreen
+							and sp.X >= 0
+							and sp.X <= screen.X
+							and sp.Y >= 0
+							and sp.Y <= screen.Y
+						if inView or moved < 0.01 then
+							v.ring.Visible = false
+						else
+							local cx, cy = screen.X / 2, screen.Y / 2
+							local dx, dy = sp.X - cx, sp.Y - cy
+							if sp.Z < 0 then
+								dx, dy = -dx, -dy
+							end
+							local k = math.min(
+								(cx - 30) / math.max(math.abs(dx), 1e-3),
+								(cy - 30) / math.max(math.abs(dy), 1e-3)
+							)
+							v.ring.Position = UDim2.fromOffset(cx + dx * k, cy + dy * k)
+							-- one pulse per step (~2.5 studs)
+							local phase = (v.stepClock / 2.5) % 1
+							v.ring.Size = UDim2.fromOffset(14 + phase * 26, 14 + phase * 26)
+							local ringStroke = v.ring:FindFirstChildOfClass("UIStroke")
+							if ringStroke then
+								ringStroke.Transparency = phase
+							end
+							v.ring.Visible = true
+						end
+					end
+
 					-- "?" fills while suspicious, "!" while chasing
-					local state = to.state
 					local bar = v.fill.Parent :: Frame
 					bar.Visible = state == "Suspicious"
 					v.fill.Size = UDim2.fromScale(to.meter, 1)
@@ -254,6 +461,13 @@ function GuardView.create(defs: { any }, origin: Vector3, geo: any, parent: Inst
 					elseif state == "Rescue" then
 						v.mark.Text = "!?"
 						v.mark.TextColor3 = Color3.fromRGB(120, 220, 255)
+					elseif state == "Sleep" then
+						v.mark.Text = if math.floor(now * 1.5) % 2 == 0 then "z" else "Zz"
+						v.mark.TextColor3 = Color3.fromRGB(200, 220, 255)
+					elseif state == "Eat" then
+						v.mark.Text = "🍕"
+					elseif state == "Seated" then
+						v.mark.Text = "📺"
 					else
 						v.mark.Text = ""
 					end
@@ -262,7 +476,7 @@ function GuardView.create(defs: { any }, origin: Vector3, geo: any, parent: Inst
 						v.brain.Text = string.format("%s %.0f%%", state, to.meter * 100)
 					end
 
-					-- Vision cone, clipped by walls
+					-- Vision cone, clipped by walls (and closed doors)
 					local color = Color3.fromRGB(255, 240, 150)
 					local transparency = 0.7
 					if state == "Suspicious" then
@@ -273,26 +487,46 @@ function GuardView.create(defs: { any }, origin: Vector3, geo: any, parent: Inst
 						transparency = 0.5
 					elseif state == "Rescue" then
 						color = Color3.fromRGB(140, 220, 255)
+					elseif sitting then
+						transparency = 0.8
 					end
-					local apex = origin + Vector3.new(x, CONE_Y, z)
-					local points = {}
-					for i = 0, SEGMENTS do
-						local a = yaw - half + (2 * half) * i / SEGMENTS
-						local ex, ez = x + math.sin(a) * range, z + math.cos(a) * range
-						local f = BankGeo.clearFraction(geo, x, z, ex, ez)
-						table.insert(points, origin + Vector3.new(x + (ex - x) * f, CONE_Y, z + (ez - z) * f))
-					end
-					for i = 1, SEGMENTS do
-						local w0, w1 = v.wedges[i * 2 - 1], v.wedges[i * 2]
-						w0.Color, w1.Color = color, color
-						w0.Transparency, w1.Transparency = transparency, transparency
-						triangle(apex, points[i], points[i + 1], w0, w1)
-					end
+					drawCone(v.wedges, origin, geo, x, z, yaw, half, to.range * detect, color, transparency)
+				end
+			end
+
+			-- The camera: a narrow red-white cone that sweeps; turns red as it "sees" you
+			local camHalf = math.rad(GuardsConfig.Camera.ViewAngle) / 2
+			for _, cv in camViews do
+				local a, b = cv.fromYaw, cv.toYaw
+				if a and b then
+					local t = math.clamp((now - cv.recv) / TICK, 0, 1)
+					local yaw = lerpAngle(a, b, t)
+					local color = Color3.fromRGB(255, 200, 200):Lerp(Color3.fromRGB(255, 40, 40), cv.meter)
+					local range = if cv.blind then 0 else GuardsConfig.Camera.ViewRange * detect
+					drawCone(
+						cv.wedges,
+						origin,
+						geo,
+						cv.x,
+						cv.z,
+						yaw,
+						camHalf,
+						range,
+						color,
+						if cv.cooling then 0.85 else 0.6
+					)
+					local lensPos = cv.lens.Position
+					cv.lens.CFrame =
+						CFrame.lookAt(lensPos, lensPos + Vector3.new(math.sin(yaw), -0.35, math.cos(yaw)))
+					cv.lens.Color = if cv.cooling
+						then Color3.fromRGB(80, 200, 80)
+						else Color3.fromRGB(255, 60, 60)
 				end
 			end
 		end,
 		destroy = function()
 			folder:Destroy()
+			edgeGui:Destroy()
 		end,
 	}
 	return handle

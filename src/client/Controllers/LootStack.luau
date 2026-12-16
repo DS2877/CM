@@ -2,6 +2,8 @@
 -- The wobbly stack on everyone's back (DESIGN.md §2 "Traven"). The server replicates the stack
 -- as the player attribute "Stack" (loot kinds, bottom first); every client draws it for every
 -- player. Purely visual: it leans in turns and bounces when running, it never falls on its own.
+-- Also draws the gadgets you wear (attributes "Disguise" and "Skate"): a fake mustache and a
+-- skateboard under your feet.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -102,6 +104,61 @@ local function rebuild(t: Tracked)
 	t.squash = 0.25 -- grew or shrank: a little squash and bounce
 end
 
+local function weldTo(parent: BasePart, part: BasePart, offset: CFrame)
+	part.Anchored = false
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Massless = true
+	part.CFrame = parent.CFrame * offset
+	local w = Instance.new("Weld")
+	w.Part0 = parent
+	w.Part1 = part
+	w.C0 = offset
+	w.Parent = part
+end
+
+-- The fake mustache and the skateboard
+local function wear(player: Player)
+	local character = player.Character
+	if not character then
+		return
+	end
+	local old = character:FindFirstChild("GadgetWear")
+	if old then
+		old:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "GadgetWear"
+	local head = character:FindFirstChild("Head")
+	if player:GetAttribute("Disguise") == true and head and head:IsA("BasePart") then
+		local stache = Instance.new("Part")
+		stache.Name = "Mustache"
+		stache.Size = Vector3.new(1.1, 0.25, 0.2)
+		stache.Color = Color3.fromRGB(60, 35, 20)
+		weldTo(head, stache, CFrame.new(0, -0.2, -0.62))
+		stache.Parent = folder
+	end
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if player:GetAttribute("Skate") == true and root and root:IsA("BasePart") then
+		local board = Instance.new("Part")
+		board.Name = "Skateboard"
+		board.Size = Vector3.new(1.6, 0.25, 4)
+		board.Color = Color3.fromRGB(240, 80, 160)
+		weldTo(root, board, CFrame.new(0, -2.9, 0))
+		board.Parent = folder
+		for _, z in { -1.3, 1.3 } do
+			local wheel = Instance.new("Part")
+			wheel.Shape = Enum.PartType.Cylinder
+			wheel.Size = Vector3.new(1.4, 0.45, 0.45)
+			wheel.Color = Color3.fromRGB(255, 230, 80)
+			weldTo(root, wheel, CFrame.new(0, -3.2, z))
+			wheel.Parent = folder
+		end
+	end
+	folder.Parent = character
+end
+
 local function track(player: Player)
 	local t: Tracked = {
 		player = player,
@@ -121,6 +178,12 @@ local function track(player: Player)
 		rebuild(t)
 	end
 	player:GetAttributeChangedSignal("Stack"):Connect(update)
+	player:GetAttributeChangedSignal("Disguise"):Connect(function()
+		wear(player)
+	end)
+	player:GetAttributeChangedSignal("Skate"):Connect(function()
+		wear(player)
+	end)
 	player.CharacterAdded:Connect(function(character)
 		character:WaitForChild("HumanoidRootPart", 10)
 		update()

@@ -26,6 +26,7 @@ export type PlayerData = {
 	Businesses: { HotDog: number, Laundry: number, Arcade: number },
 	Crew: { Bosse: CrewMember, Mimmi: CrewMember },
 	Gear: { Backpack: number, Sneakers: number },
+	Gadget: string, -- the gadget picked for the last heist (AGAIN reuses it)
 	Trophies: { [string]: boolean },
 	Heists: { Done: number, Best: number, LastId: number },
 	District: { Owned: boolean, At: number },
@@ -46,6 +47,7 @@ local TEMPLATE: PlayerData = {
 	Businesses = { HotDog = 0, Laundry = 0, Arcade = 0 },
 	Crew = { Bosse = crew(), Mimmi = crew() },
 	Gear = { Backpack = 0, Sneakers = 0 },
+	Gadget = "SmokeBomb",
 	Trophies = {},
 	Heists = { Done = 0, Best = 0, LastId = 0 },
 	District = { Owned = false, At = 0 },

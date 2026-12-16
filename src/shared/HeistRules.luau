@@ -67,22 +67,26 @@ end
 export type Payout = {
 	gross: number, -- van value
 	policeTook: number,
+	closeCall: number, -- added by CLOSE CALL
 	capped: number, -- taken off by the 200 % cap
 	minimumAdded: number, -- added by the first-heist minimum
 	total: number,
 }
 
 -- Final payout. `police` = the police arrived before you drove off (they take a share).
+-- `closeCall` = you drove off with under CloseCallSeconds left (+CloseCallBonus).
 function HeistRules.payout(
 	cfg: any,
 	k: number,
 	loaded: { Loaded },
 	police: boolean,
-	firstHeist: boolean
+	firstHeist: boolean,
+	closeCall: boolean?
 ): Payout
 	local gross = HeistRules.vanValue(loaded)
 	local policeTook = if police then math.floor(gross * cfg.PoliceTakesVan + 0.5) else 0
-	local afterPolice = gross - policeTook
+	local extra = if closeCall and not police then math.floor(gross * cfg.CloseCallBonus + 0.5) else 0
+	local afterPolice = gross - policeTook + extra
 	local cap = math.floor(cfg.CapFraction * k + 0.5)
 	local capped = math.max(0, afterPolice - cap)
 	local total = afterPolice - capped
@@ -94,10 +98,47 @@ function HeistRules.payout(
 	return {
 		gross = gross,
 		policeTook = policeTook,
+		closeCall = extra,
 		capped = capped,
 		minimumAdded = minimumAdded,
 		total = total,
 	}
+end
+
+-- Did you drive off just in time? policeLeft = seconds until the police (nil = not coming).
+function HeistRules.isCloseCall(cfg: any, policeLeft: number?): boolean
+	return policeLeft ~= nil and policeLeft > 0 and policeLeft < cfg.CloseCallSeconds
+end
+
+-- Lock picking -----------------------------------------------------------------------------
+-- The marker slides 0 -> 1 -> 0 once per LockPeriod, starting at 0 when picking starts.
+function HeistRules.lockMarker(cfg: any, elapsed: number): number
+	local p = (elapsed / cfg.LockPeriod) % 1
+	return if p < 0.5 then p * 2 else 2 - p * 2
+end
+
+-- Green zone width after `hits` good taps.
+function HeistRules.lockZoneWidth(cfg: any, hits: number): number
+	return math.max(cfg.LockMinZone, cfg.LockZone - cfg.LockShrink * hits)
+end
+
+-- Where the next green zone sits (its centre), from a 0..1 random number.
+function HeistRules.lockZoneCenter(width: number, r: number): number
+	return width / 2 + r * (1 - width)
+end
+
+-- Was the marker inside the zone at any moment in the last LockLatency seconds before `elapsed`?
+-- (The phone's tap left a little earlier than the server sees it.)
+function HeistRules.lockHit(cfg: any, elapsed: number, center: number, width: number): boolean
+	local from = math.max(0, elapsed - cfg.LockLatency)
+	local t = from
+	while t <= elapsed + 1e-9 do
+		if math.abs(HeistRules.lockMarker(cfg, t) - center) <= width / 2 then
+			return true
+		end
+		t += 0.01
+	end
+	return false
 end
 
 function HeistRules.rep(cfg: any, chased: boolean): number

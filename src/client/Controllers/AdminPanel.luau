@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Remotes = require(Shared.Remotes)
+local Nights = require(Shared.Config.Nights)
 
 local UI = require(script.Parent.Parent.Util.UI)
 local Panel = require(script.Parent.Parent.Util.Panel)
@@ -50,7 +51,7 @@ function AdminPanel.start()
 			"ADMIN",
 			Color3.fromRGB(90, 95, 120),
 			Color3.fromRGB(25, 25, 40),
-			Vector2.new(600, 330)
+			Vector2.new(600, 400)
 		)
 		UI.new("UIGridLayout", {
 			CellSize = UDim2.fromOffset(130, 56),
@@ -83,13 +84,28 @@ function AdminPanel.start()
 			send("cash", 100000)
 		end)
 		button("+10 Rep", money, function()
-			send("rep")
+			send("rep", 10)
+		end)
+		button("+50 Rep", money, function()
+			send("rep", 50)
 		end)
 		for level = 0, 5 do
 			button("Alarm " .. level, heist, function()
 				send("alarm", level)
 			end)
 		end
+		-- Pick the next heist's night (cycles through Random and the five nights)
+		local nightChoices = { "Random" }
+		for _, n in Nights.List do
+			table.insert(nightChoices, n.id)
+		end
+		local nightIndex = 1
+		button("Night: Random", info, function(_, l)
+			nightIndex = nightIndex % #nightChoices + 1
+			local id = nightChoices[nightIndex]
+			l.Text = "Night: " .. id
+			send("night", id)
+		end)
 		button("End heist (pay)", heist, function()
 			send("endHeist")
 		end)

@@ -9,9 +9,12 @@ local Remotes = {}
 
 Remotes.Names = {
 	-- client -> server (intents only, never values)
-	HeistStart = "HeistStart", -- () start a heist (HEIST button / AGAIN / walk into the van)
-	HeistReady = "HeistReady", -- (heistId: number) the bank is built on the client
-	HeistGrab = "HeistGrab", -- (itemId: number)
+	HeistStart = "HeistStart", -- (again: boolean?) start a heist (HEIST / AGAIN / walk into the van)
+	HeistReady = "HeistReady", -- (heistId: number, gadget: string?) bank built, GO! pressed
+	HeistGrab = "HeistGrab", -- (itemId: number | "keycard")
+	HeistLock = "HeistLock", -- (doorId: string) start picking / tap the lock / open with the keycard
+	HeistHide = "HeistHide", -- () hide in the nearest hiding spot, or come out
+	HeistGadget = "HeistGadget", -- () use this heist's gadget
 	HeistThrow = "HeistThrow", -- () throw the top item
 	HeistLoad = "HeistLoad", -- () load the stack into the van
 	HeistDrive = "HeistDrive", -- () drive off and end the heist
@@ -19,7 +22,7 @@ Remotes.Names = {
 	-- server -> client
 	HeistBegin = "HeistBegin", -- (Types.HeistBegin) build the bank
 	HeistTick = "HeistTick", -- (Types.HeistTick) 10x per second: guards, alarm, police, van
-	HeistEvent = "HeistEvent", -- (Types.HeistEvent) item moved, thrown, loaded, caught, spotted
+	HeistEvent = "HeistEvent", -- (Types.HeistEvent) item, thrown, loaded, caught, spotted, door, lock...
 	HeistResult = "HeistResult", -- (Types.HeistResult) the heist is over
 	Notice = "Notice", -- ({ text: string }) short message at the bottom
 }

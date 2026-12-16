@@ -7,6 +7,7 @@ local suites = {
 	{ name = "HeistRules", run = require("./HeistRules.spec") },
 	{ name = "BankGeo", run = require("./BankGeo.spec") },
 	{ name = "GuardBrain", run = require("./GuardBrain.spec") },
+	{ name = "SecurityCam", run = require("./SecurityCam.spec") },
 	{ name = "Idle", run = require("./Idle.spec") },
 	{ name = "Simulate", run = require("./Simulate.spec") },
 }

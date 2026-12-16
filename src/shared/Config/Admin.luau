@@ -7,7 +7,7 @@ local Admin = {
 	UserIds = {} :: { number },
 	GroupMinRank = 254,
 	GiveCash = { 1000, 100000 },
-	GiveRep = 10,
+	GiveRep = { 10, 50 },
 }
 
 return Admin

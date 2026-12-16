@@ -1,7 +1,7 @@
 --!strict
 -- Admin dashboard backend. Only admins (Config/Admin: experience owner, extra user ids, everyone
 -- in Studio) may call AdminAction; everything is re-checked here, the client only asks.
--- M1 commands: give Cash/Rep, set the alarm, end/abort the heist, reset the profile.
+-- Commands: give Cash/Rep, set the alarm, pick the night, end/abort the heist, reset the profile.
 -- "Show guard thinking" is purely visual and lives on the client.
 
 local Players = game:GetService("Players")
@@ -71,12 +71,24 @@ local actions: { [string]: (player: Player, arg: unknown) -> () } = {
 			notice(player, "+$" .. amount)
 		end
 	end,
-	rep = function(player)
+	rep = function(player, arg)
 		local data = Data.get(player)
+		local amount = if typeof(arg) == "number" and table.find(AdminConfig.GiveRep, arg)
+			then arg
+			else AdminConfig.GiveRep[1]
 		if data then
-			data.Rep += AdminConfig.GiveRep
+			data.Rep += amount
 			sync(player)
-			notice(player, "+" .. AdminConfig.GiveRep .. " Rep")
+			notice(player, "+" .. amount .. " Rep")
+		end
+	end,
+	-- Pick the next heist's night ("Random" = roll as usual)
+	night = function(player, arg)
+		if typeof(arg) == "string" then
+			local name = Heist.adminSetNight(player, arg)
+			if name then
+				notice(player, "Next night: " .. name)
+			end
 		end
 	end,
 	alarm = function(player, arg)

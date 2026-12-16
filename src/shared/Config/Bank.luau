@@ -69,7 +69,23 @@ local Bank = {
 	Van = { x = 22, z = -10 },
 	VanBack = { x = 22, z = -5.5 }, -- the open back doors (LOAD VAN / DRIVE! range is measured from here)
 	Start = { x = 22, z = -3 }, -- you get out of the van here
-	ThrownOut = { x = 26, z = -4 }, -- caught: you land here, outside the front door
+	ThrownOut = { x = 31, z = -4 }, -- caught: you land here, in the dumpster outside the front door
+	Dumpster = { x = 33, z = -4 }, -- (visual) the bin you land in
+
+	-- Locked doors (DESIGN.md §2 "Lås"): hits needed to pick them. Doors not listed are open.
+	-- The first heist ever has no locks. The window is never locked.
+	Locks = { Front = 2, Back = 4, HallVault = 5 } :: { [string]: number },
+	VaultDoor = "HallVault", -- the keycard opens this one at once
+	Keycard = { x = 60, z = 14 }, -- on Sleepy Steve's desk
+
+	-- Hiding spots: 2 in the hallway, 1 in shop, office and storage. kind is only for looks.
+	HideSpots = {
+		{ x = 2.5, z = 28, kind = "Locker", yaw = math.pi / 2 },
+		{ x = 40, z = 30.5, kind = "Plant", yaw = math.pi },
+		{ x = 39.5, z = 21.5, kind = "Box", yaw = math.pi },
+		{ x = 69.5, z = 21.5, kind = "Locker", yaw = -math.pi / 2 },
+		{ x = 40, z = 53, kind = "Box", yaw = math.pi },
+	} :: { { x: number, z: number, kind: string, yaw: number } },
 
 	-- Loot spots per room. More spots than items: each heist uses a random subset.
 	Spots = {
