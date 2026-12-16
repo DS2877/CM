@@ -11,7 +11,7 @@ Carrot Market är ersatt av City of Thieves (designdokumentet ligger i `DESIGN.m
 | Arkivtagg | Klar | `archive/carrot-market` pekar på `4dd9793`, sista Carrot Market. |
 | `main` | Klar | Grenen `claude/kind-dijkstra-h55hns` är sammanslagen. |
 | Publiceringsnyckel | Ny | Den gamla nyckeln var ogiltig. Den nya behövde universe-places **Write** för universe 10769879996. Workflowen tar nu bort osynliga mellanslag/radbrytningar runt nyckeln (vanligt när man klistrar in från telefonen). |
-| Roblox-sidan | Pågår | Bilder klara (`tools/store/out`). Skriptet `tools/ops/store_page.py` körs via `ops.yml` (gren `ops/store-page`). Se nedan. |
+| Roblox-sidan | Nästan klar | Ikon + 5 miniatyrer uppladdade och satta (väntar på Robloxs moderering). Gamla Carrot Market-pass (5) och -produkter (15) är borttagna från försäljning. **Namn/beskrivning saknas:** nyckeln behöver scope `universe.place` write. |
 
 ## Spelsidan (avstickare före M1-testet)
 
@@ -22,7 +22,8 @@ Carrot Market är ersatt av City of Thieves (designdokumentet ligger i `DESIGN.m
   3. Sätter ikon och miniatyrer. Nekar Assets-API:t faller skriptet tillbaka på de engelska lokaliseringsvägarna.
   4. Tar bort gamla Carrot Market-pass och -produkter från försäljning.
   5. Loggar till `tools/ops/ops-log.md` (aldrig nyckeln).
-- **Behörigheter nyckeln behöver** (Creator Hub → API Keys → nyckeln → Access Permissions, universe 10769879996 där det går): `universe-places` write, `universe` read, `asset` read + write, `legacy-universe` manage, `game-pass` read + write, `developer-product` read + write.
+- **Körning 1 (16 dec):** bilder, ikon, miniatyrer och off-sale OK. Namn/beskrivning/Max Players gav 403 "Scope not authorized". Lägg till `universe.place` → write på nyckeln och kör igen genom att pusha grenen `ops/store-page` (bilderna laddas inte upp igen).
+- **Behörigheter nyckeln behöver** (Creator Hub → API Keys → nyckeln → Access Permissions, universe 10769879996 där det går): `universe-places` write (publicering), `universe.place` write (namn/beskrivning), `universe` read, `asset` read + write, `legacy-universe` manage, `game-pass` read + write, `developer-product` read + write.
 - Gamla `tools/ops/roblox_setup.py` är borttagen (den byggde på Carrot Markets produktlista).
 
 ## M0 – Rensa
