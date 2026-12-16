@@ -8,33 +8,20 @@ local RunService = game:GetService("RunService")
 local Remotes = {}
 
 Remotes.Names = {
-	-- client -> server
-	PlotAction = "PlotAction", -- (plotIndex: number)
-	BuyUpgrade = "BuyUpgrade", -- (trackId: string)
-	BuySeed = "BuySeed", -- (seedId: string, amount: number)
-	SelectSeed = "SelectSeed", -- (seedId: string)
-	WaterFarm = "WaterFarm", -- (farmId: number)
-	SetGiftTarget = "SetGiftTarget", -- (targetUserId: number, passId: string)
-	Track = "Track", -- (event: string, detail: string) whitelisted analytics from UI
-	TogglePerk = "TogglePerk", -- (key: string) "Pass_X" or "Boost_Y": switch a bought perk on/off
-	AdminAction = "AdminAction", -- (action: string, args: table) admins only, re-checked on the server
-	SetMusic = "SetMusic", -- (enabled: boolean) saved setting
-	RedeemCode = "RedeemCode", -- (code: string)
-	ClaimDaily = "ClaimDaily", -- () claim today's calendar reward
-	ClaimQuest = "ClaimQuest", -- (index: number)
-	TutorialDone = "TutorialDone", -- () the guided first minute finished
+	-- client -> server (intents only, never values)
+	HeistStart = "HeistStart", -- () start a heist (HEIST button / AGAIN / walk into the van)
+	HeistReady = "HeistReady", -- (heistId: number) the bank is built on the client
+	HeistGrab = "HeistGrab", -- (itemId: number)
+	HeistThrow = "HeistThrow", -- () throw the top item
+	HeistLoad = "HeistLoad", -- () load the stack into the van
+	HeistDrive = "HeistDrive", -- () drive off and end the heist
+	AdminAction = "AdminAction", -- (action: string, arg: any) admins only, re-checked on the server
 	-- server -> client
-	HarvestResult = "HarvestResult", -- (Types.HarvestResult)
-	SellResult = "SellResult", -- (Types.SellResult)
-	Announce = "Announce", -- (Types.Announcement)
-	Notice = "Notice", -- (Types.Notice)
-	DexSync = "DexSync", -- (Types.DexState)
-	Watered = "Watered", -- (farmId: number, byName: string)
-	Offer = "Offer", -- (productId: string) show a contextual offer once
-	AdminMessage = "AdminMessage", -- ({ text, userId, name }) dev message bubble, all servers
-	AdminFx = "AdminFx", -- ({ kind: string }) cosmetic admin fun (carrot rain …), all clients
-	PromptFavorite = "PromptFavorite", -- () ask the client to show the favorite prompt (once)
-	DailySync = "DailySync", -- (Daily.DailyState)
+	HeistBegin = "HeistBegin", -- (Types.HeistBegin) build the bank
+	HeistTick = "HeistTick", -- (Types.HeistTick) 10x per second: guards, alarm, police, van
+	HeistEvent = "HeistEvent", -- (Types.HeistEvent) item moved, thrown, loaded, caught, spotted
+	HeistResult = "HeistResult", -- (Types.HeistResult) the heist is over
+	Notice = "Notice", -- ({ text: string }) short message at the bottom
 }
 
 local FOLDER_NAME = "Remotes"

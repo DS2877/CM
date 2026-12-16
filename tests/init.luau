@@ -4,15 +4,11 @@ local process = require("@lune/process")
 
 local suites = {
 	{ name = "Format", run = require("./Format.spec") },
-	{ name = "Value", run = require("./Value.spec") },
-	{ name = "Roll", run = require("./Roll.spec") },
-	{ name = "Progression", run = require("./Progression.spec") },
-	{ name = "EventSchedule", run = require("./EventSchedule.spec") },
-	{ name = "Products", run = require("./Products.spec") },
-	{ name = "OfflinePlan", run = require("./OfflinePlan.spec") },
-	{ name = "Launch", run = require("./Launch.spec") },
-	{ name = "Daily", run = require("./Daily.spec") },
-	{ name = "DayCycle", run = require("./DayCycle.spec") },
+	{ name = "HeistRules", run = require("./HeistRules.spec") },
+	{ name = "BankGeo", run = require("./BankGeo.spec") },
+	{ name = "GuardBrain", run = require("./GuardBrain.spec") },
+	{ name = "Idle", run = require("./Idle.spec") },
+	{ name = "Simulate", run = require("./Simulate.spec") },
 }
 
 local failures = 0

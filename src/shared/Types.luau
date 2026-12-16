@@ -1,57 +1,47 @@
 --!strict
--- Shared types.
+-- Shared types for remotes.
 
--- A harvested or growing carrot. Stored compactly in the profile basket as "type|size|mut+mut".
-export type Carrot = {
-	type: string,
-	size: string,
-	mutations: { string },
+-- One loot item as the client sees it (positions are bank-local x, z).
+export type ItemView = { id: number, kind: string, x: number, z: number, value: number }
+
+export type HeistBegin = {
+	id: number,
+	origin: { number }, -- world x, y, z of the bank's corner
+	items: { ItemView },
+	guards: { { id: string, name: string, color: { number } } },
+	night: string,
+	first: boolean,
+	k: number,
+	capacity: number,
 }
 
-export type PlotState = "Empty" | "Growing" | "Ready"
-
--- Server -> owner, after a harvest.
-export type HarvestResult = {
-	plot: number,
-	type: string,
-	size: string,
-	mutations: { string },
-	rarity: string,
-	value: number,
-	isNewType: boolean,
-	autoSold: boolean,
-	found: number,
-	totalTypes: number,
+-- guards: { { id, x, z, yaw, state, meter } } (GuardBrain.snapshot)
+export type HeistTick = {
+	guards: { { any } },
+	alarm: number,
+	alarmMax: number,
+	police: number?, -- seconds until the police arrive (nil = not coming)
+	van: number, -- current van value
+	time: number, -- seconds since the heist started
 }
 
-export type SellResult = {
+-- kind: "item" (state change), "thrown", "loaded", "caught", "spotted", "alarm"
+export type HeistEvent = { [string]: any }
+
+export type ResultLine = { name: string, value: number, bonus: number }
+
+export type HeistResult = {
+	id: number,
+	lines: { ResultLine },
+	gross: number,
+	policeTook: number,
+	capped: number,
+	minimumAdded: number,
 	total: number,
-	count: number,
-	bonus: number, -- total market multiplier on this sale vs base (1 = none)
-	boom: boolean?, -- sold during a market boom
-}
-
-export type Announcement = {
-	playerName: string,
-	userId: number,
-	type: string,
-	size: string,
-	mutations: { string },
-	rarity: string,
-	value: number,
-	scope: number, -- 1 personal toast, 2 server, 3 global
-	otherServer: boolean, -- arrived from another server via MessagingService
-	jobId: string?, -- sender server (cross-server payload only)
-}
-
-export type DexState = {
-	types: { [string]: boolean },
-	stamps: { [string]: boolean }, -- "type|mutation"
-}
-
-export type Notice = {
-	text: string,
-	kind: string?, -- "info" | "good" | "bad"
+	rep: number,
+	k: number,
+	police: boolean,
+	reason: string, -- "drive" | "police" | "left"
 }
 
 return {}

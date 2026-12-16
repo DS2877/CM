@@ -1,5 +1,5 @@
 {
-	"name": "CarrotMarket",
+	"name": "CityOfThieves",
 	"tree": {
 		"$className": "DataModel",
 		"ReplicatedStorage": {
@@ -25,11 +25,6 @@
 		"Workspace": {
 			"$properties": {
 				"StreamingEnabled": false
-			},
-			"Terrain": {
-				"$properties": {
-					"Decoration": true
-				}
 			}
 		},
 		"Lighting": {

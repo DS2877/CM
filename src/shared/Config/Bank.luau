@@ -1,0 +1,156 @@
+--!strict
+-- The pawn shop (DESIGN.md §2 "Pantbanken"). Bank-local coordinates: x to the right, z inwards
+-- from the street, origin in the street-side left corner. The client builds the bank from this
+-- data; the server only uses it as data (walls, doors, loot spots).
+
+export type Rect = { x1: number, x2: number, z1: number, z2: number }
+export type Room = Rect & { id: string, color: { number }, label: string }
+-- A wall line along x (fixed z) or along z (fixed x), with door gaps centred at `gaps`.
+export type WallLine = { axis: "x" | "z", at: number, from: number, to: number, gaps: { number }? }
+export type Door = {
+	id: string,
+	x: number,
+	z: number,
+	axis: "x" | "z", -- the wall the door sits in runs along this axis
+	width: number,
+	rooms: { string }, -- the two rooms it connects ("Street" = outside)
+	kind: string?, -- "Window" for the office window
+}
+export type Spot = { x: number, z: number }
+
+local Bank = {
+	Width = 72,
+	Depth = 56,
+	WallHeight = 8, -- low walls and no roof: the camera looks in from above (jumping is off in heists)
+	WallThickness = 1,
+	DoorWidth = 6,
+	WindowWidth = 4,
+
+	Rooms = {
+		{ id = "Shop", label = "SHOP", x1 = 0, x2 = 44, z1 = 0, z2 = 24, color = { 205, 180, 140 } },
+		{ id = "Office", label = "OFFICE", x1 = 44, x2 = 72, z1 = 0, z2 = 24, color = { 150, 175, 200 } },
+		{ id = "Hallway", label = "HALLWAY", x1 = 0, x2 = 72, z1 = 24, z2 = 32, color = { 170, 160, 150 } },
+		{ id = "Storage", label = "STORAGE", x1 = 0, x2 = 44, z1 = 32, z2 = 56, color = { 160, 140, 115 } },
+		{ id = "Vault", label = "VAULT", x1 = 44, x2 = 72, z1 = 32, z2 = 56, color = { 120, 125, 140 } },
+	} :: { Room },
+
+	Walls = {
+		-- outside
+		{ axis = "x", at = 0, from = 0, to = 72, gaps = { 22 } }, -- street side, front door
+		{ axis = "x", at = 56, from = 0, to = 72 },
+		{ axis = "z", at = 0, from = 0, to = 56, gaps = { 44 } }, -- back door
+		{ axis = "z", at = 72, from = 0, to = 56, gaps = { 8 } }, -- office window
+		-- inside
+		{ axis = "x", at = 24, from = 0, to = 72, gaps = { 22, 58 } },
+		{ axis = "x", at = 32, from = 0, to = 72, gaps = { 22, 58 } },
+		{ axis = "z", at = 44, from = 0, to = 24 },
+		{ axis = "z", at = 44, from = 32, to = 56 },
+	} :: { WallLine },
+
+	Doors = {
+		{ id = "Front", x = 22, z = 0, axis = "x", width = 6, rooms = { "Street", "Shop" } },
+		{ id = "ShopHall", x = 22, z = 24, axis = "x", width = 6, rooms = { "Shop", "Hallway" } },
+		{ id = "HallStorage", x = 22, z = 32, axis = "x", width = 6, rooms = { "Hallway", "Storage" } },
+		{ id = "OfficeHall", x = 58, z = 24, axis = "x", width = 6, rooms = { "Office", "Hallway" } },
+		{ id = "HallVault", x = 58, z = 32, axis = "x", width = 6, rooms = { "Hallway", "Vault" } },
+		{ id = "Back", x = 0, z = 44, axis = "z", width = 6, rooms = { "Street", "Storage" } },
+		{
+			id = "Window",
+			x = 72,
+			z = 8,
+			axis = "z",
+			width = 4,
+			rooms = { "Street", "Office" },
+			kind = "Window",
+		},
+	} :: { Door },
+
+	-- Where the van parks and where you're thrown out to when caught
+	Van = { x = 22, z = -10 },
+	VanBack = { x = 22, z = -5.5 }, -- the open back doors (LOAD VAN / DRIVE! range is measured from here)
+	Start = { x = 22, z = -3 }, -- you get out of the van here
+	ThrownOut = { x = 26, z = -4 }, -- caught: you land here, outside the front door
+
+	-- Loot spots per room. More spots than items: each heist uses a random subset.
+	Spots = {
+		Shop = {
+			{ x = 4, z = 4 },
+			{ x = 10, z = 4 },
+			{ x = 34, z = 4 },
+			{ x = 40, z = 4 },
+			{ x = 4, z = 11 },
+			{ x = 10, z = 11 },
+			{ x = 34, z = 11 },
+			{ x = 40, z = 11 },
+			{ x = 4, z = 19 },
+			{ x = 10, z = 19 },
+			{ x = 16, z = 20 },
+			{ x = 28, z = 20 },
+			{ x = 34, z = 19 },
+			{ x = 40, z = 19 },
+			{ x = 14, z = 8 },
+			{ x = 30, z = 8 },
+			{ x = 14, z = 15 },
+			{ x = 30, z = 15 },
+			{ x = 40, z = 15 },
+			{ x = 4, z = 15 },
+		},
+		Office = {
+			{ x = 48, z = 4 },
+			{ x = 48, z = 20 },
+			{ x = 54, z = 4 },
+			{ x = 66, z = 4 },
+			{ x = 68, z = 20 },
+			{ x = 66, z = 13 },
+			{ x = 50, z = 12 },
+		},
+		Storage = {
+			{ x = 6, z = 36 },
+			{ x = 14, z = 37 },
+			{ x = 30, z = 37 },
+			{ x = 38, z = 36 },
+			{ x = 6, z = 52 },
+			{ x = 14, z = 52 },
+			{ x = 22, z = 52 },
+			{ x = 30, z = 52 },
+			{ x = 14, z = 44 },
+			{ x = 30, z = 44 },
+			{ x = 38, z = 44 },
+			{ x = 8, z = 48 },
+			{ x = 38, z = 52 },
+		},
+		Vault = {
+			{ x = 48, z = 52 },
+			{ x = 58, z = 52 },
+			{ x = 66, z = 52 },
+			{ x = 68, z = 44 },
+			{ x = 48, z = 44 },
+			{ x = 68, z = 37 },
+			{ x = 48, z = 37 },
+		},
+	} :: { [string]: { Spot } },
+
+	-- What each room holds. "Large" is a 3- or 4-slot item (50/50).
+	Loot = {
+		Shop = { Small = 10, Medium = 4 },
+		Office = { Small = 3, Large = 1 },
+		Storage = { Medium = 5, Large = 4 },
+		Vault = { Pig = 1, Large = 3, Dream = 1 },
+	} :: { [string]: { [string]: number } },
+	DreamElsewhereChance = 0.2, -- the dream item is in Shop or Storage instead of the vault
+	DreamElsewhereRooms = { "Shop", "Storage" },
+	FirstHeistDreamKind = "GoldenToilet", -- the first heist: always a Golden Toilet ...
+	FirstHeistDreamRoom = "Storage", -- ... in storage
+
+	-- Decor (purely visual, client only): shelves and counters as simple blocks
+	Props = {
+		{ x1 = 16, x2 = 28, z1 = 10, z2 = 13, height = 3.2, color = { 120, 80, 50 } }, -- shop counter
+		{ x1 = 1, x2 = 2, z1 = 2, z2 = 22, height = 5, color = { 140, 100, 60 } }, -- shop shelf left
+		{ x1 = 42, x2 = 43, z1 = 2, z2 = 22, height = 5, color = { 140, 100, 60 } }, -- shop shelf right
+		{ x1 = 56, x2 = 64, z1 = 12, z2 = 16, height = 2.8, color = { 100, 70, 45 } }, -- Steve's desk
+		{ x1 = 1, x2 = 3, z1 = 34, z2 = 54, height = 6, color = { 110, 90, 70 } }, -- storage racks
+		{ x1 = 70, x2 = 71, z1 = 34, z2 = 54, height = 6, color = { 90, 95, 110 } }, -- vault wall of deposit boxes
+	},
+}
+
+return Bank
