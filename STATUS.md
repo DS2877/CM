@@ -1,6 +1,6 @@
 # STATUS – City of Thieves
 
-Senast uppdaterad: 16 dec 2026. Aktuell fas: **M2 – rolig kupp (byggd). Väntar på Philips test "Är kuppen rolig?" (DESIGN.md §8) innan M3.**
+Senast uppdaterad: 16 dec 2026. Aktuell fas: **M2 – rolig kupp (publicerad 16 dec). Väntar på Philips test "Är kuppen rolig?" (DESIGN.md §8) innan M3.**
 
 Philip testade M1: spelet fungerar och konceptet är bra, men det behövs mycket mer för att det ska bli kul. Därför M2 nu.
 
