@@ -1,0 +1,26 @@
+{
+  "hero.png": {
+    "assetId": "86351251552359",
+    "sha256": "641247db89a5b4c0eba7377830b628e020c2879c9409f9dc6f8ff22f082c6934"
+  },
+  "icon.png": {
+    "assetId": "105606415024346",
+    "sha256": "f2ebe1b3fc8e7d8f6c645f700367bba351f91c9a6a4ed79a66024507c3a4531f"
+  },
+  "sneak.png": {
+    "assetId": "72397292330609",
+    "sha256": "098e285f2b66fb9e71242da9c55cc7ef1cf5d0dd653929b1c186aa716224e3b4"
+  },
+  "stack.png": {
+    "assetId": "74658988522699",
+    "sha256": "084df0f2c86fb5e77313b2d012dcc0c934278101770f39cfdf73bdf3dfae5f77"
+  },
+  "throw.png": {
+    "assetId": "91607957830961",
+    "sha256": "601f2175f84654021a7e88f40982d2262caa9249822fd3da87f83892aadcf9e8"
+  },
+  "van.png": {
+    "assetId": "122492220632953",
+    "sha256": "38bbd1f802efbbcc15425b9c640e1c6ef8e0c5c349759d169629b720ff585827"
+  }
+}
