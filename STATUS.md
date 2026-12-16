@@ -1,22 +1,23 @@
 # STATUS – City of Thieves
 
-Senast uppdaterad: 16 dec 2026. Aktuell fas: **M1 – spelbar kupp (klar i grenen, väntar på Philips OK att slå ihop med `main`)**.
+Senast uppdaterad: 16 dec 2026. Aktuell fas: **M1 – spelbar kupp (publicerad, version 47). Väntar på Philips test på iPhone innan M2.**
 
-Carrot Market är ersatt av City of Thieves (designdokumentet ligger i `DESIGN.md`). Inget är publicerat än: `main` och det riktiga spelet är orörda tills du säger till.
+Carrot Market är ersatt av City of Thieves (designdokumentet ligger i `DESIGN.md`).
 
-## Innan du slår ihop med main (viktigt)
+## Publicering
 
-1. **Arkivtaggen saknas.** Den här sessionen får inte skapa taggar på GitHub (både `git push` av taggar och API:t nekas). Gör det själv innan sammanslagningen, så finns Carrot Market kvar att gå tillbaka till:
-   GitHub → repot → **Releases** → **Draft a new release** → **Choose a tag** → skriv `archive/carrot-market` → **Create new tag** → Target: `main` → **Publish release**.
-   (Senaste Carrot Market-versionen är commit `4dd9793`, det som ligger på `main` nu.)
-2. När taggen finns och CI är grön: slå ihop grenen `claude/kind-dijkstra-h55hns` med `main`. Det publicerar spelet direkt till universe 10769879996.
-3. Roblox-sidans namn, beskrivning och ikon är fortfarande Carrot Market. Det ändras med `ops.yml`, som jag inte kör förrän du säger till.
+| Del | Status | Kommentar |
+|---|---|---|
+| Arkivtagg | Klar | `archive/carrot-market` pekar på `4dd9793`, sista Carrot Market. |
+| `main` | Klar | Grenen `claude/kind-dijkstra-h55hns` är sammanslagen. |
+| Publiceringsnyckel | Ny | Den gamla nyckeln var ogiltig. Den nya behövde universe-places **Write** för universe 10769879996. Workflowen tar nu bort osynliga mellanslag/radbrytningar runt nyckeln (vanligt när man klistrar in från telefonen). |
+| Roblox-sidan | Väntar | Namn, beskrivning och ikon är fortfarande Carrot Market. Ändras med `ops.yml` när du säger till. |
 
 ## M0 – Rensa
 
 | Del | Status | Kommentar |
 |---|---|---|
-| Arkiv av Carrot Market | Delvis | Taggen kunde inte skapas härifrån (se ovan). Inget är raderat på `main`, all gammal kod finns i historiken. |
+| Arkiv av Carrot Market | Klar | Taggen `archive/carrot-market` (skapad av Philip). |
 | Ny gren | Klar | `claude/kind-dijkstra-h55hns` (sessionens tilldelade gren) i stället för `rob-the-city`. |
 | Gammal kod bort | Klar | All morots-, farm-, marknads- och världskod, produkter och gamla tester är borta. Kvar: Data (ny datamall), ProfileStore, Remotes (ny lista), RateLimit, Format, UI, Panel, Sound, Admin (nya kommandon). |
 | Ny sparning | Klar | ProfileStore `RobCity_v1` med fälten i DESIGN.md §7. Carrot Markets sparning används aldrig. |
@@ -42,7 +43,7 @@ Carrot Market är ersatt av City of Thieves (designdokumentet ligger i `DESIGN.m
 | Cash och Rep | Klar | Pengar och Rep syns uppe till vänster i staden och sparas. Under kuppen visar samma platser bilens värde och travens platser. Utbetalningen sker en gång per kupp och sparas direkt. Lämnar du spelet mitt i en kupp betalas bilens last ut. |
 | ADMIN | Klar | ⚙️ uppe till höger (bara för dig): +$1K, +$100K, +10 Rep, sätt larm 0–5, avsluta kuppen med betalning, avbryt kuppen, hoppa över första kuppen (så polisen är på), visa vakternas tänkande (läge och "?"-mätare över Gary) och nollställ sparningen (tryck två gånger). |
 
-### Så testar du M1 på iPhone (efter att du slagit ihop med main)
+### Så testar du M1 på iPhone
 
 1. Öppna spelet och håll telefonen liggande. Du står på trottoaren vid gömstället och tittar på bilen.
 2. Tryck **HEIST!**. Inom några sekunder står du bakom bilen vid pantbanken. Raden "Grab something shiny!" syns.
@@ -60,7 +61,7 @@ Carrot Market är ersatt av City of Thieves (designdokumentet ligger i `DESIGN.m
 | Byggs i `ds2877/cm` och ersätter Carrot Market (designen säger `ds2877/rtr` och Dig Out!). | Det här repot och universe 10769879996 är de du angav. Delarna som inte finns här (vaktkläder, Patrol, Juice m.fl.) är skrivna från grunden. |
 | Spelet heter City of Thieves i spelet (designens arbetsnamn är Rob the City!). | Namnet du angav överst. |
 | Grenen heter `claude/kind-dijkstra-h55hns`. | Sessionen får bara pusha till den grenen. |
-| Arkivtaggen heter `archive/carrot-market` och måste skapas av dig. | Det är Carrot Market som arkiveras, och sessionen får inte skapa taggar. |
+| Arkivtaggen heter `archive/carrot-market` och skapades av Philip. | Det är Carrot Market som arkiveras, och sessionen får inte skapa taggar. |
 | Alla dörrar, bakdörren, fönstret och valvet är öppna i M1. | Lås och nyckelkort hör till M2. |
 | Ett räddat byte ställs tillbaka på sin ursprungliga plats. | Enklast och tydligast: du "betalar" med tid, inte med att bytet försvinner. |
 | Vakter lämnar aldrig banken. Springer du ut stannar de innanför närmaste ytterdörr. | Bilen ska kännas säker. |
