@@ -11,7 +11,19 @@ Carrot Market är ersatt av City of Thieves (designdokumentet ligger i `DESIGN.m
 | Arkivtagg | Klar | `archive/carrot-market` pekar på `4dd9793`, sista Carrot Market. |
 | `main` | Klar | Grenen `claude/kind-dijkstra-h55hns` är sammanslagen. |
 | Publiceringsnyckel | Ny | Den gamla nyckeln var ogiltig. Den nya behövde universe-places **Write** för universe 10769879996. Workflowen tar nu bort osynliga mellanslag/radbrytningar runt nyckeln (vanligt när man klistrar in från telefonen). |
-| Roblox-sidan | Väntar | Namn, beskrivning och ikon är fortfarande Carrot Market. Ändras med `ops.yml` när du säger till. |
+| Roblox-sidan | Pågår | Bilder klara (`tools/store/out`). Skriptet `tools/ops/store_page.py` körs via `ops.yml` (gren `ops/store-page`). Se nedan. |
+
+## Spelsidan (avstickare före M1-testet)
+
+- **Bilder:** ikon 1024×1024 och fem miniatyrer 1920×1080 (hjälte, "Stack it sky high", "Throw it", "Load the van… drive", "Sneak past the guards"). De ritas som SVG i `tools/store/art.js` och görs om till PNG med `node tools/store/render.js <typsnittsmapp>` (Luckiest Guy + Fredoka från google/fonts, ligger inte i repot). PNG-filerna ligger i repot så att workflowen kan ladda upp dem.
+- **Skriptet** `tools/ops/store_page.py` (körs bara i Actions, nyckeln läses från hemligheten):
+  1. Sätter namn "City of Thieves", engelsk beskrivning och Max Players 8.
+  2. Laddar upp bilderna (ID sparas i `tools/ops/store-assets.json`, så bara ändrade bilder laddas upp igen).
+  3. Sätter ikon och miniatyrer. Nekar Assets-API:t faller skriptet tillbaka på de engelska lokaliseringsvägarna.
+  4. Tar bort gamla Carrot Market-pass och -produkter från försäljning.
+  5. Loggar till `tools/ops/ops-log.md` (aldrig nyckeln).
+- **Behörigheter nyckeln behöver** (Creator Hub → API Keys → nyckeln → Access Permissions, universe 10769879996 där det går): `universe-places` write, `universe` read, `asset` read + write, `legacy-universe` manage, `game-pass` read + write, `developer-product` read + write.
+- Gamla `tools/ops/roblox_setup.py` är borttagen (den byggde på Carrot Markets produktlista).
 
 ## M0 – Rensa
 

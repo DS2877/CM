@@ -1,6 +1,7 @@
 name: ops
 
-# Creator Hub setup through Open Cloud (game passes, developer products, Max Players).
+# Game page setup through Open Cloud (name, description, Max Players, icon, thumbnails,
+# old Carrot Market passes/products off sale). See tools/ops/store_page.py.
 # Runs when a branch named ops/* is pushed (or by hand). The key is only read from the secret.
 on:
   push:
@@ -20,15 +21,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Create passes and products, set Max Players
+      - name: Set up the game page
         env:
           ROBLOX_KEY: ${{ secrets.CM_PUBLISHING_KEY }}
-        run: python3 tools/ops/roblox_setup.py
+        run: python3 tools/ops/store_page.py
 
       - name: Commit IDs and log back to this branch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/shared/Config/Products.luau tools/ops/ops-log.md
-          git commit -m "ops: Roblox IDs from Creator Hub setup" || echo "nothing to commit"
+          git add tools/ops/ops-log.md; git add tools/ops/store-assets.json 2>/dev/null || true
+          git commit -m "ops: game page log and asset IDs" || echo "nothing to commit"
           git push

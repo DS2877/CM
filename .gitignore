@@ -6,3 +6,4 @@ roblox.yml
 sourcemap.json
 /out/
 .tools/
+__pycache__/
