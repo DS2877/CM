@@ -85,11 +85,19 @@ Carrot Market är ersatt av City of Thieves (designdokumentet ligger i `DESIGN.m
 | Kuppens knappar och rutor | Bilvärdet och traven ligger i Roblox-raden högst upp, bredvid Roblox-knapparna (i stan samma plats för Cash och Rep, så de inte hamnar under menyn). Larmet är en smal glasrad. Runda tumknappar nere till höger: stor handlingsknapp, THROW till vänster om den och prylen ovanför. Handlingsknappen syns bara när det finns något att göra. Tipsen står lågt i mitten och kvällens namn är mindre. | Spela en kupp på iPhone. |
 | Kameran | Lite närmare och snedare (höjd 34, bakåt 24, synfält 58°). | Spela. |
 
-**Buggar som hittades och rättades:**
+**Omgång 2 (efter Philips andra skärmdumpar):**
+- **Fönster:** inga glödande vita rutor längre (Neon plus glöd såg hemskt ut). Varje fönster har nu ram, mörk ruta eller varmt tänd ruta utan glöd, spröjs, fönsterbräda och överstycke (`Decor.window`). Skyltfönster och dörrar är byggda på samma sätt (`Decor.shopfront`, `Decor.door`). The Hideout är högre och har fönstren ovanför skylten.
+- **Ut ur bilen:** bilen körde igenom dig på väg in och knuffade ut dig framför den. Nu går den inte att krocka med medan den kör in, och du kliver ut bakom den när bakdörrarna öppnas.
+- **Bilen stannar längre ner på gatan,** framför kontoret i stället för butiksdörren (`Bank.Van` x = 58). Det blir en kort sträcka att springa med bytet.
+- **Större bank:** hela insidan är 1,5 gånger större, 108 × 84 studs (`Bank.Scale`). Rum, dörrar, bytesplatser, gömställen, vakternas rundor, poster, kameran och pizzaplatserna skalas på samma ställe. Dörrbredder, väggarnas höjd och vakternas synavstånd är oförändrade, så det finns mer plats att smyga på. Testerna räknar med samma skala.
+- **Mindre röra:** larmet sitter i samma rad som bilvärdet och traven högst upp, så inget överlappar. Steves "zz" är mindre. Synfälten är platt färg på golvet i stället för glödande, utom i Blackout.
+- **Lägre grannhus** närmast banken, så de inte täcker kameran.
+
+**Buggar som hittades och rättades (omgång 1):**
 - En dyrkad dörr lämnade en vägg kvar i dörröppningen, så du kom inte igenom.
 - Vid ytterdörren visade knappen DRIVE! i stället för PICK LOCK, eftersom bilen var nära. Nu vinner den låsta dörren om du står närmare den.
 
-**Beslut:** Bilen vid banken står längs trottoaren med hytten åt höger, och lastplatsen (`Bank.VanBack`) är bakom bakdörrarna. Soptunnan står mot butiksväggen till vänster om dörren.
+**Beslut:** Bilen vid banken står längs trottoaren, kör in från vänster och har lastplatsen (`Bank.VanBack`) bakom bakdörrarna. Soptunnan står mot butiksväggen till vänster om dörren. Vakternas synavstånd ändrades inte när banken blev större. Säg till om vakterna känns för svaga.
 
 ## M2 – Rolig kupp
 

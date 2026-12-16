@@ -2,6 +2,8 @@
 -- The pawn shop (DESIGN.md §2 "Pantbanken"). Bank-local coordinates: x to the right, z inwards
 -- from the street, origin in the street-side left corner. The client builds the bank from this
 -- data; the server only uses it as data (walls, doors, loot spots).
+-- The inside is drawn on a 72 x 56 grid below and scaled up by `Scale` at the bottom of this file
+-- (more room to move). Door widths, heights and the street outside are not scaled.
 
 export type Rect = { x1: number, x2: number, z1: number, z2: number }
 export type Room = Rect & { id: string, color: { number }, label: string }
@@ -19,6 +21,7 @@ export type Door = {
 export type Spot = { x: number, z: number }
 
 local Bank = {
+	Scale = 1.5, -- the layout below is multiplied by this (x and z only)
 	Width = 72,
 	Depth = 56,
 	WallHeight = 8, -- low walls and no roof: the camera looks in from above (jumping is off in heists)
@@ -70,11 +73,12 @@ local Bank = {
 	RoadWidth = 18,
 	-- Where the van parks (along the curb, cab towards +x, it drives in from -x) and where you're
 	-- thrown out to when caught
-	Van = { x = 27, z = -9 },
-	VanBack = { x = 18, z = -9 }, -- the open back doors (LOAD VAN / DRIVE! range is measured from here)
-	Start = { x = 16, z = -9 }, -- you get out of the van here
-	ThrownOut = { x = 7, z = -6.5 }, -- caught: you land here, in front of the dumpster
-	Dumpster = { x = 7, z = -2.4 }, -- (visual) the bin you land in, against the shop wall
+	-- (final coordinates: these are not scaled)
+	Van = { x = 58, z = -9 },
+	VanBack = { x = 49, z = -9 }, -- the open back doors (LOAD VAN / DRIVE! range is measured from here)
+	Start = { x = 47, z = -9 }, -- you get out of the van here, behind it
+	ThrownOut = { x = 12, z = -6.5 }, -- caught: you land here, in front of the dumpster
+	Dumpster = { x = 12, z = -2.4 }, -- (visual) the bin you land in, against the shop wall
 
 	-- Locked doors (DESIGN.md §2 "Lås"): hits needed to pick them. Doors not listed are open.
 	-- The first heist ever has no locks. The window is never locked.
@@ -182,5 +186,39 @@ local Bank = {
 		}
 	},
 }
+
+-- Scale the layout (x and z) once, here, so the server, the client and the tests agree.
+do
+	local S = Bank.Scale
+	Bank.Width *= S
+	Bank.Depth *= S
+	for _, r in Bank.Rooms do
+		r.x1, r.x2, r.z1, r.z2 = r.x1 * S, r.x2 * S, r.z1 * S, r.z2 * S
+	end
+	for _, w in Bank.Walls do
+		w.at, w.from, w.to = w.at * S, w.from * S, w.to * S
+		local gaps = w.gaps
+		if gaps then
+			for i, g in gaps do
+				gaps[i] = g * S
+			end
+		end
+	end
+	for _, d in Bank.Doors do
+		d.x, d.z = d.x * S, d.z * S
+	end
+	Bank.Keycard.x, Bank.Keycard.z = Bank.Keycard.x * S, Bank.Keycard.z * S
+	for _, h in Bank.HideSpots do
+		h.x, h.z = h.x * S, h.z * S
+	end
+	for _, spots in Bank.Spots do
+		for _, p in spots do
+			p.x, p.z = p.x * S, p.z * S
+		end
+	end
+	for _, p in Bank.Props do
+		p.x1, p.x2, p.z1, p.z2 = p.x1 * S, p.x2 * S, p.z1 * S, p.z2 * S
+	end
+end
 
 return Bank

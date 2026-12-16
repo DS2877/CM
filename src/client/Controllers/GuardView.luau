@@ -224,7 +224,8 @@ local function lerpAngle(a: number, b: number, t: number): number
 	return a + d * t
 end
 
-local function newWedges(folder: Instance): { WedgePart }
+-- Cones are flat paint on the floor; only in the Blackout do they glow (Neon blooms otherwise).
+local function newWedges(folder: Instance, glow: boolean): { WedgePart }
 	local wedges = {}
 	for _ = 1, SEGMENTS * 2 do
 		local w = Instance.new("WedgePart")
@@ -232,7 +233,7 @@ local function newWedges(folder: Instance): { WedgePart }
 		w.CanCollide = false
 		w.CanQuery = false
 		w.CastShadow = false
-		w.Material = Enum.Material.Neon
+		w.Material = if glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
 		w.Transparency = 1
 		w.Parent = folder
 		table.insert(wedges, w)
@@ -326,7 +327,7 @@ function GuardView.create(
 		ring.Parent = edgeGui
 		views[def.id] = {
 			model = model,
-			wedges = newWedges(folder),
+			wedges = newWedges(folder, opts.dark),
 			from = nil,
 			to = nil,
 			recv = 0,
@@ -346,7 +347,7 @@ function GuardView.create(
 		camViews[cam.id] = {
 			x = cam.x :: number,
 			z = cam.z :: number,
-			wedges = newWedges(folder),
+			wedges = newWedges(folder, opts.dark),
 			fromYaw = nil,
 			toYaw = nil,
 			meter = 0,
@@ -458,6 +459,8 @@ function GuardView.create(
 					bar.Visible = state == "Suspicious"
 					v.fill.Size = UDim2.fromScale(to.meter, 1)
 					v.mark.TextTransparency = 0
+					v.mark.Size = UDim2.fromScale(1, 0.62)
+					v.mark.Position = UDim2.fromScale(0, 0)
 					if state == "Chase" then
 						v.mark.Text = "!"
 						v.mark.TextColor3 = Color3.fromRGB(255, 60, 60)
@@ -470,7 +473,9 @@ function GuardView.create(
 					elseif state == "Sleep" then
 						v.mark.Text = if math.floor(now * 1.5) % 2 == 0 then "z" else "zz"
 						v.mark.TextColor3 = Color3.fromRGB(200, 220, 255)
-						v.mark.TextTransparency = 0.25
+						v.mark.TextTransparency = 0.3
+						v.mark.Size = UDim2.fromScale(0.55, 0.35)
+						v.mark.Position = UDim2.fromScale(0.45, 0.2)
 					elseif state == "Eat" then
 						v.mark.Text = "🍕"
 					elseif state == "Seated" then
@@ -496,6 +501,10 @@ function GuardView.create(
 						color = Color3.fromRGB(140, 220, 255)
 					elseif sitting then
 						transparency = 0.8
+					end
+					-- flat paint needs a little more colour than glowing Neon to read as well
+					if not opts.dark then
+						transparency -= 0.12
 					end
 					drawCone(v.wedges, origin, geo, x, z, yaw, half, to.range * detect, color, transparency)
 				end

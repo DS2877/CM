@@ -89,11 +89,12 @@ function City.build()
 
 	-- Your hideout (identity colour orange) in the middle of the north side
 	local hcf = CFrame.lookAt(Vector3.new(0, 0, edge), Vector3.new(0, 0, 0))
-	local hideout = Decor.building(world, hcf, 30, 18, s.BuildingDepth, {
+	local hideout = Decor.building(world, hcf, 30, 24, s.BuildingDepth, {
 		color = Color3.fromRGB(150, 92, 68),
 		trim = Color3.fromRGB(240, 220, 190),
-		lit = 0.6,
+		lit = 0.3,
 		door = false,
+		firstRow = 17,
 		rng = rng,
 	})
 	hideout.Name = "Hideout"
@@ -108,19 +109,7 @@ function City.build()
 			Enum.Material.Metal
 		)
 	end
-	Decor.trim(
-		world,
-		Vector3.new(4.6, 7.4, 0.3),
-		hcf * CFrame.new(9, 3.7, -0.1),
-		Color3.fromRGB(240, 220, 190)
-	)
-	Decor.trim(
-		world,
-		Vector3.new(3.8, 6.8, 0.3),
-		hcf * CFrame.new(9, 3.4, -0.2),
-		Color3.fromRGB(70, 45, 35),
-		Enum.Material.Wood
-	)
+	Decor.door(world, hcf * CFrame.new(10, 0, 0), Color3.fromRGB(80, 50, 38), Color3.fromRGB(240, 220, 190))
 	local board = Decor.trim(
 		world,
 		Vector3.new(20, 3.4, 0.5),

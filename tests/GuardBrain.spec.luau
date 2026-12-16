@@ -6,6 +6,7 @@ local Guards = require("../src/shared/Config/Guards")
 local A = require("./Assert")
 
 local geo = BankGeo.new(Bank)
+local S = Bank.Scale -- the layout is drawn on a grid and scaled (Config/Bank)
 local DT = 0.1
 
 local function guardAt(x: number, z: number, yaw: number)
@@ -144,9 +145,9 @@ return function()
 	end
 
 	-- Chasing a player who ran outside: the guard stops inside the front door
-	g = guardAt(22, 10, math.pi)
+	g = guardAt(S * 22, S * 10, math.pi)
 	GuardBrain.setState(g, "Chase")
-	g.target = { x = 22, z = -10 }
+	g.target = { x = S * 22, z = -S * 10 }
 	run(g, 3, input(nil))
 	A.eq(BankGeo.roomAt(geo, g.x, g.z), "Shop", "guards never leave the bank")
 
@@ -175,15 +176,15 @@ return function()
 	-- Sleepy Steve: asleep at his desk, sees nothing even right in front of him
 	local steve = GuardBrain.new(byId("Steve"))
 	A.eq(steve.state, "Sleep")
-	run(steve, 2, input(60, 14))
+	run(steve, 2, input(S * 60, S * 14))
 	A.eq(steve.state, "Sleep", "asleep: sees nothing")
 	-- a noise in the hallway (in range) doesn't wake him; one in the office does
 	local hall = input(nil)
-	hall.noises = { { x = 58, z = 27, radius = 24 } }
+	hall.noises = { { x = S * 58, z = S * 27, radius = 24 } }
 	run(steve, 0.1, hall)
 	A.eq(steve.state, "Sleep", "only hears his own room")
 	local office = input(nil)
-	office.noises = { { x = 50, z = 10, radius = 24 } }
+	office.noises = { { x = S * 50, z = S * 10, radius = 24 } }
 	run(steve, 0.1, office)
 	A.eq(steve.state, "Search", "woken up")
 	local noCheck = input(nil)
@@ -198,7 +199,7 @@ return function()
 	-- Big Ron: seated with his back to the room. Doesn't see you behind him; wakes at alarm 2.
 	local ron = GuardBrain.new(byId("Ron"))
 	A.eq(ron.state, "Seated")
-	run(ron, 2, input(26, 46))
+	run(ron, 2, input(S * 26, S * 46))
 	A.eq(ron.state, "Seated", "back to the room")
 	GuardBrain.wake(ron)
 	A.eq(ron.state, "Patrol")
@@ -244,33 +245,33 @@ return function()
 	for _, h in Bank.HideSpots do
 		table.insert(spots, { x = h.x, z = h.z })
 	end
-	g = guardAt(30, 27, 0) -- in the hallway, nearest spot is the plant at (40, 30.5)
+	g = guardAt(S * 30, S * 27, 0) -- in the hallway, nearest spot is the plant at (40, 30.5) * S
 	GuardBrain.setState(g, "Search")
-	local hiding = input(40, 30.5)
+	local hiding = input(S * 40, S * 30.5)
 	hiding.player.hidden = true
 	hiding.player.hideSpot = 2
 	hiding.hideSpots = spots
 	hiding.rng = function()
 		return 0.1
 	end
-	ev = run(g, 4, hiding)
+	ev = run(g, 6, hiding)
 	local found = hasEvent(ev, "caught")
 	A.truthy(found and found.fromHide, "pulled out of the plant")
 	-- unlucky roll: he doesn't check, you stay hidden
-	g = guardAt(30, 27, 0)
+	g = guardAt(S * 30, S * 27, 0)
 	GuardBrain.setState(g, "Search")
 	hiding.rng = function()
 		return 0.5
 	end
-	ev = run(g, 6, hiding)
+	ev = run(g, 8, hiding)
 	A.falsy(hasEvent(ev, "caught"), "75 %: not checked")
 	A.eq(g.state, "Patrol")
 
 	-- Wax: a guard chasing down the hallway slips (slower) and turns slowly
-	local dry, wet = guardAt(6, 28, math.pi / 2), guardAt(6, 28, math.pi / 2)
+	local dry, wet = guardAt(S * 6, S * 28, math.pi / 2), guardAt(S * 6, S * 28, math.pi / 2)
 	for _, guard in { dry, wet } do
 		GuardBrain.setState(guard, "Chase")
-		guard.target = { x = 60, z = 28 }
+		guard.target = { x = S * 60, z = S * 28 }
 	end
 	local waxed = input(nil)
 	waxed.waxRoom = "Hallway"

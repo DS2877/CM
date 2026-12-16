@@ -529,6 +529,14 @@ local function playIntro(c: Current)
 	local home = van:GetPivot()
 	local road = home - Vector3.new(80, 0, 0)
 	VanModel.setDoors(van, false)
+	-- the van drives past the spot where you wait to get out: it mustn't shove you while it moves
+	local solid: { BasePart } = {}
+	for _, p in van:GetDescendants() do
+		if p:IsA("BasePart") and p.CanCollide then
+			p.CanCollide = false
+			table.insert(solid, p)
+		end
+	end
 	van:PivotTo(road)
 	c.introStart = os.clock()
 	c.inVan = true
@@ -552,6 +560,9 @@ local function playIntro(c: Current)
 				stopped = true
 				van:PivotTo(home)
 				VanModel.setDoors(van, true)
+				for _, p in solid do
+					p.CanCollide = true
+				end
 				HeistFX.vanSink(van, 0.3)
 				task.delay(0.25, function()
 					if current == c then
@@ -1034,17 +1045,15 @@ local function buildHud()
 		Parent = hud,
 	})
 	-- Siren 0..5, top centre: a slim glass bar
+	-- (it sits in the top bar row next to the van value and the stack, built below)
 	local siren = UI.new("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 8),
-		Size = UDim2.fromOffset(236, 48),
+		Size = UDim2.fromOffset(200, 40),
 		BackgroundColor3 = UI.Glass,
 		BackgroundTransparency = UI.GlassTransparency,
-		Parent = layer,
-	}, { UI.corner(16), UI.stroke(Color3.new(1, 1, 1), 1.5, 0.82) })
-	UI.scaleObject(siren)
+		LayoutOrder = 3,
+	}, { UI.corner(20), UI.stroke(Color3.new(1, 1, 1), 1.5, 0.82) })
 	UI.label({
-		Position = UDim2.fromOffset(8, 7),
+		Position = UDim2.fromOffset(10, 9),
 		Size = UDim2.fromOffset(22, 22),
 		Text = "🚨",
 		Font = Enum.Font.GothamBold,
@@ -1052,23 +1061,23 @@ local function buildHud()
 	})
 	for i = 1, 5 do
 		local pip = UI.new("Frame", {
-			Position = UDim2.fromOffset(38 + (i - 1) * 39, 11),
-			Size = UDim2.fromOffset(33, 14),
+			Position = UDim2.fromOffset(40 + (i - 1) * 31, 7),
+			Size = UDim2.fromOffset(26, 11),
 			BackgroundColor3 = Color3.fromRGB(60, 60, 70),
 			Parent = siren,
-		}, { UI.corner(7) })
+		}, { UI.corner(6) })
 		table.insert(pips, pip)
 	end
 	alarmLabel = UI.label({
-		Position = UDim2.fromOffset(10, 29),
-		Size = UDim2.new(1, -20, 0, 15),
+		Position = UDim2.fromOffset(40, 21),
+		Size = UDim2.new(1, -50, 0, 13),
 		Text = "ALARM 0",
 		TextColor3 = Color3.fromRGB(230, 230, 240),
 		Parent = siren,
 	})
 	policeLabel = UI.bigText({
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 64),
+		Position = UDim2.new(0.5, 0, 0, 62),
 		Size = UDim2.fromOffset(320, 40),
 		Text = "",
 		TextColor3 = Color3.fromRGB(255, 90, 90),
@@ -1093,6 +1102,7 @@ local function buildHud()
 	local _vanPill, van = UI.pill(top, "🚐", Color3.fromRGB(130, 240, 130), 140, 1)
 	local _stackPill, stack = UI.pill(top, "🎒", Color3.fromRGB(130, 205, 255), 110, 2)
 	vanLabel, stackLabel = van, stack
+	siren.Parent = top
 
 	-- Thumb buttons, bottom right: the big round action button, THROW to its left, the gadget
 	-- above it.

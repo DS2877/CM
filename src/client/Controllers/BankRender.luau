@@ -124,14 +124,47 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 	local dark = opts.dark
 	local rng = Random.new(11)
 	local W, D, H = Bank.Width, Bank.Depth, Bank.WallHeight
+	local function door(id: string): Bank.Door
+		for _, d in Bank.Doors do
+			if d.id == id then
+				return d
+			end
+		end
+		error("no door " .. id)
+	end
+	local function room(id: string): Bank.Room
+		for _, r in Bank.Rooms do
+			if r.id == id then
+				return r
+			end
+		end
+		error("no room " .. id)
+	end
+	local function prop(kind: string): any
+		for _, p in Bank.Props do
+			if p.kind == kind then
+				return p
+			end
+		end
+		error("no prop " .. kind)
+	end
+	local front, backDoor = door("Front"), door("Back")
+	local shopRoom, officeRoom = room("Shop"), room("Office")
+	local counter = prop("Counter")
+	local counterX, counterZ = (counter.x1 + counter.x2) / 2, (counter.z1 + counter.z2) / 2
 
 	-- The neighbourhood -------------------------------------------------
-	part(Vector3.new(420, 0.1, 360), at(36, -0.05, 40), Color3.fromRGB(88, 120, 80), Enum.Material.Grass)
+	part(
+		Vector3.new(W + 360, 0.1, D + 300),
+		at(W / 2, -0.05, D / 2),
+		Color3.fromRGB(88, 120, 80),
+		Enum.Material.Grass
+	)
 	local roadZ = Bank.SidewalkZ - Bank.RoadWidth / 2
 	Decor.road(
 		model,
-		origin.X - 110,
-		origin.X + 180,
+		origin.X - 120,
+		origin.X + W + 120,
 		origin.Z + roadZ,
 		Bank.RoadWidth,
 		-Bank.SidewalkZ,
@@ -139,8 +172,8 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 	)
 	-- the alley on the left (back door) and the side lot on the right (office window)
 	part(
-		Vector3.new(12, 0.2, D + 8),
-		at(-6, 0.1, D / 2 + 2),
+		Vector3.new(14, 0.2, D + 8),
+		at(-7, 0.1, D / 2 + 2),
 		Color3.fromRGB(70, 72, 78),
 		Enum.Material.Asphalt
 	)
@@ -151,10 +184,10 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 		Enum.Material.Asphalt
 	)
 	for i = 0, 3 do
-		trim(Vector3.new(0.3, 0.05, 5), at(W + 4 + 0, 0.22, 18 + i * 9), Color3.fromRGB(235, 235, 230))
+		trim(Vector3.new(0.3, 0.05, 5), at(W + 4, 0.22, D * 0.3 + i * 9), Color3.fromRGB(235, 235, 230))
 	end
 	-- a low brick wall behind the bank
-	part(Vector3.new(W + 40, 4, 1), at(36, 2, D + 5), Color3.fromRGB(150, 85, 70), Enum.Material.Brick)
+	part(Vector3.new(W + 40, 4, 1), at(W / 2, 2, D + 5), Color3.fromRGB(150, 85, 70), Enum.Material.Brick)
 	local buildingColors = {
 		Color3.fromRGB(120, 135, 165),
 		Color3.fromRGB(175, 120, 95),
@@ -173,17 +206,18 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 		local pos = origin + Vector3.new(x, 0, z)
 		Decor.building(model, CFrame.lookAt(pos, pos + facing), width, height, 26, {
 			color = buildingColors[(i - 1) % #buildingColors + 1],
-			lit = if dark then 0.08 else 0.45,
+			lit = if dark then 0.08 else 0.35,
 			shop = shop,
 			rng = rng,
 		})
 	end
 	local south = Vector3.new(0, 0, -1)
-	house(-30, 0, 32, 23, south, 1, { name = "LAUNDROMAT", color = Color3.fromRGB(80, 170, 220) })
-	house(-66, 0, 36, 30, south, 2)
-	house(102, 0, 32, 16, south, 3, { name = "DINER", color = Color3.fromRGB(230, 80, 80) })
-	house(136, 0, 30, 30, south, 4)
-	for i, x in { -40, -6, 28, 62, 96, 128 } do
+	-- the neighbours right next to the bank stay low so they don't hide it from the camera
+	house(-30, 0, 32, 13, south, 1, { name = "LAUNDROMAT", color = Color3.fromRGB(80, 170, 220) })
+	house(-66, 0, 36, 23, south, 2)
+	house(W + 30, 0, 32, 13, south, 3, { name = "DINER", color = Color3.fromRGB(230, 80, 80) })
+	house(W + 64, 0, 30, 23, south, 4)
+	for i, x in { -40, -6, 28, 62, 96, 130, 164 } do
 		house(
 			x,
 			roadZ - Bank.RoadWidth / 2 + Bank.SidewalkZ,
@@ -193,13 +227,13 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 			i + 1
 		)
 	end
-	for i, x in { 6, 40, 74 } do
+	for i, x in { 6, 40, 74, 108 } do
 		house(x, D + 34, 32, 22 + (i % 2) * 8, south, i + 2)
 	end
 	-- lamps on the curb, a tree, a hydrant, a parked car
 	local lampY = 0.6
 	local lamps = {}
-	for _, x in { -14, 54, 90 } do
+	for _, x in { -14, W * 0.3, W + 18 } do
 		table.insert(
 			lamps,
 			Decor.lamp(
@@ -212,11 +246,14 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 			)
 		)
 	end
-	Decor.tree(model, origin + Vector3.new(48, 0.6, -2.6), 0.9, rng)
+	Decor.tree(model, origin + Vector3.new(W - 10, 0.6, -2.6), 0.9, rng)
 	Decor.hydrant(model, origin + Vector3.new(-3, 0.6, -3.2))
 	Decor.car(
 		model,
-		CFrame.lookAt(origin + Vector3.new(64, 0.2, roadZ + 4.5), origin + Vector3.new(65, 0.2, roadZ + 4.5)),
+		CFrame.lookAt(
+			origin + Vector3.new(W + 12, 0.2, roadZ + 4.5),
+			origin + Vector3.new(W + 13, 0.2, roadZ + 4.5)
+		),
 		Color3.fromRGB(90, 150, 220)
 	)
 	Decor.car(
@@ -261,11 +298,15 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 				)
 			end
 		elseif room.id == "Storage" then
-			trim(Vector3.new(0.5, 0.04, d - 4), at(5, 0.31, room.z1 + d / 2), Color3.fromRGB(240, 200, 50))
+			trim(
+				Vector3.new(0.5, 0.04, d - 4),
+				at(prop("Rack").x2 + 2, 0.31, room.z1 + d / 2),
+				Color3.fromRGB(240, 200, 50)
+			)
 		elseif room.id == "Office" then
 			trim(
 				Vector3.new(10, 0.04, 6),
-				at(60, 0.31, 20.5),
+				at(Bank.Keycard.x, 0.31, Bank.Keycard.z + 8),
 				Color3.fromRGB(170, 70, 60),
 				Enum.Material.Fabric
 			)
@@ -349,29 +390,33 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 	end
 
 	-- The shop front: display windows, the sign and a little lamp over the door
-	for _, x in { 9, 35 } do
-		trim(Vector3.new(11, 4.6, 0.2), at(x, 3.8, -0.62), Color3.fromRGB(235, 225, 200))
-		trim(
-			Vector3.new(10, 4, 0.2),
-			at(x, 3.8, -0.75),
-			if dark then Color3.fromRGB(40, 50, 70) else Color3.fromRGB(255, 215, 150),
-			if dark then Enum.Material.Glass else Enum.Material.Neon
-		).Transparency =
-			0.35
+	local cream = Color3.fromRGB(240, 232, 214)
+	local function shopWindow(x1: number, x2: number, y: number, h: number, lit: boolean)
+		local cx = (x1 + x2) / 2
+		local face = origin + Vector3.new(cx, y, -0.5) -- the front wall's outer face
+		Decor.shopfront(model, CFrame.lookAt(face, face - Vector3.new(0, 0, 1)), x2 - x1, h, lit, cream)
+		trim(Vector3.new(x2 - x1 + 1.2, 0.35, 0.8), at(cx, y - h / 2 - 0.45, -0.95), cream)
 	end
-	for _, x in { 52, 64 } do
-		trim(Vector3.new(6, 3.6, 0.2), at(x, 4.4, -0.62), Color3.fromRGB(235, 225, 200))
-		trim(Vector3.new(5.2, 3, 0.2), at(x, 4.4, -0.75), Color3.fromRGB(70, 95, 125), Enum.Material.Glass)
+	shopWindow(3, front.x - 5, 3.9, 4, not dark)
+	shopWindow(front.x + 5, shopRoom.x2 - 3, 3.9, 4, not dark)
+	local ow = (officeRoom.x2 - officeRoom.x1) / 2
+	for k = 0, 1 do
+		local x1 = officeRoom.x1 + ow * k + 4
+		shopWindow(x1, x1 + ow - 8, 4.4, 3, false)
 	end
 	local board = trim(
 		Vector3.new(14, 1.7, 0.4),
-		at(22, H - 0.2, -0.85),
+		at(front.x, H - 0.2, -0.85),
 		Color3.fromRGB(35, 95, 80),
 		Enum.Material.Wood
 	)
 	Decor.sign(board, Enum.NormalId.Front, "PAWN SHOP", Color3.fromRGB(255, 225, 120), Enum.Font.LuckiestGuy)
-	local doorLamp =
-		trim(Vector3.new(1, 0.5, 1), at(22, H - 1.6, -1.2), Color3.fromRGB(255, 225, 170), Enum.Material.Neon)
+	local doorLamp = trim(
+		Vector3.new(1, 0.5, 1),
+		at(front.x, H - 1.6, -1.2),
+		Color3.fromRGB(255, 225, 170),
+		Enum.Material.Neon
+	)
 	if not dark then
 		local l = Instance.new("PointLight")
 		l.Range = 14
@@ -380,7 +425,7 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 		l.Parent = doorLamp
 	end
 	-- green EXIT signs glow by the doors (the only light in the Blackout)
-	for _, e in { { 22, 0.9 }, { 0.9, 44 } } do
+	for _, e in { { front.x, 0.9 }, { 0.9, backDoor.z } } do
 		local exit = trim(
 			Vector3.new(1.8, 0.7, 0.3),
 			at(e[1], H - 1.4, e[2]),
@@ -543,8 +588,8 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 		end
 	end
 	-- a plant in the office corner and a rug in the shop
-	Decor.tree(model, origin + Vector3.new(70, 0.1, 2), 0.35, rng)
-	trim(Vector3.new(14, 0.05, 4), at(22, 0.33, 4.5), Color3.fromRGB(170, 60, 60), Enum.Material.Fabric)
+	Decor.tree(model, origin + Vector3.new(W - 2.5, 0.1, 2.5), 0.35, rng)
+	trim(Vector3.new(14, 0.05, 4), at(front.x, 0.33, 4.5), Color3.fromRGB(170, 60, 60), Enum.Material.Fabric)
 
 	-- Locked doors: a slab in the gap that you bump into until it's picked open
 	local doors: { [string]: Model } = {}
@@ -764,14 +809,14 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 		Decor.trim(
 			pm,
 			Vector3.new(4, 0.3, 4),
-			at(22, 3.35, 11.5),
+			at(counterX, 3.35, counterZ),
 			Color3.fromRGB(230, 200, 150),
 			Enum.Material.Cardboard
 		)
 		local pie = Decor.trim(
 			pm,
 			Vector3.new(0.3, 3.4, 3.4),
-			at(22, 3.6, 11.5) * CFrame.Angles(0, 0, math.pi / 2),
+			at(counterX, 3.6, counterZ) * CFrame.Angles(0, 0, math.pi / 2),
 			Color3.fromRGB(240, 170, 60)
 		)
 		pie.Shape = Enum.PartType.Cylinder
@@ -779,7 +824,7 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 			local pep = Decor.trim(
 				pm,
 				Vector3.new(0.35, 0.6, 0.6),
-				at(22 + o[1], 3.78, 11.5 + o[2]) * CFrame.Angles(0, 0, math.pi / 2),
+				at(counterX + o[1], 3.78, counterZ + o[2]) * CFrame.Angles(0, 0, math.pi / 2),
 				Color3.fromRGB(200, 50, 40)
 			)
 			pep.Shape = Enum.PartType.Cylinder
@@ -791,7 +836,7 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 
 	-- Police lights on the street (off until the police are coming)
 	local sirens: { PointLight } = {}
-	for i, x in { 6, 38, 64 } do
+	for i, x in { W * 0.1, W * 0.5, W * 0.9 } do
 		local holder = trim(Vector3.new(0.4, 0.4, 0.4), at(x, 6, roadZ), Color3.new(0, 0, 0))
 		holder.Transparency = 1
 		local light = Instance.new("PointLight")

@@ -6,6 +6,7 @@ local Guards = require("../src/shared/Config/Guards")
 local A = require("./Assert")
 
 return function()
+	local S = Bank.Scale
 	local geo = BankGeo.new(Bank)
 	local cfg = Guards.Camera
 	local def = Guards.Cameras[1]
@@ -34,18 +35,18 @@ return function()
 		end
 		return alarms
 	end
-	A.eq(standFor(0.8, 60, 28), 0, "not yet")
-	A.eq(standFor(0.3, 60, 28), 1, "alarm after 1 s")
-	A.eq(standFor(5, 60, 28), 0, "cooldown")
-	A.eq(standFor(11, 60, 28), 1, "again after 15 s")
+	A.eq(standFor(0.8, S * 60, S * 28), 0, "not yet")
+	A.eq(standFor(0.3, S * 60, S * 28), 1, "alarm after 1 s")
+	A.eq(standFor(5, S * 60, S * 28), 0, "cooldown")
+	A.eq(standFor(11, S * 60, S * 28), 1, "again after 15 s")
 
 	-- Not through walls, not when hidden, not when blinded by smoke
 	cam = SecurityCam.new(def)
 	cam.sweep = 0
-	A.eq(standFor(3, 60, 20), 0, "office is behind the wall")
-	A.eq(standFor(3, 60, 28, true), 0, "hidden")
+	A.eq(standFor(3, S * 60, S * 20), 0, "office is behind the wall")
+	A.eq(standFor(3, S * 60, S * 28, true), 0, "hidden")
 	cam.blind = 5
-	A.eq(standFor(3, 60, 28), 0, "smoke")
+	A.eq(standFor(3, S * 60, S * 28), 0, "smoke")
 
 	-- Faster sweep from alarm 3
 	local slow, fast = SecurityCam.new(def), SecurityCam.new(def)

@@ -87,6 +87,79 @@ function Decor.sign(
 	return label
 end
 
+local LIT = Color3.fromRGB(255, 208, 142) -- a lamp-lit room behind the glass (no glow)
+local DARK_GLASS = Color3.fromRGB(56, 76, 102)
+
+-- A window on a facade: frame, pane, cross bars, sill and lintel. `cf` is the window's centre on
+-- the wall face, looking out of the wall (cf.LookVector).
+function Decor.window(parent: Instance, cf: CFrame, w: number, h: number, lit: boolean, frame: Color3)
+	Decor.trim(parent, Vector3.new(w + 0.7, h + 0.7, 0.25), cf * CFrame.new(0, 0, -0.12), frame)
+	local pane = Decor.trim(
+		parent,
+		Vector3.new(w, h, 0.1),
+		cf * CFrame.new(0, 0, -0.26),
+		if lit then LIT else DARK_GLASS
+	)
+	pane.Reflectance = if lit then 0 else 0.12
+	Decor.trim(parent, Vector3.new(0.22, h, 0.12), cf * CFrame.new(0, 0, -0.33), frame)
+	Decor.trim(parent, Vector3.new(w, 0.22, 0.12), cf * CFrame.new(0, h * 0.18, -0.33), frame)
+	Decor.trim(parent, Vector3.new(w + 1, 0.3, 0.7), cf * CFrame.new(0, -h / 2 - 0.45, -0.4), frame)
+	Decor.trim(
+		parent,
+		Vector3.new(w + 1, 0.45, 0.35),
+		cf * CFrame.new(0, h / 2 + 0.55, -0.2),
+		frame:Lerp(Color3.new(0, 0, 0), 0.15)
+	)
+end
+
+-- A shop window: a wide lit pane behind glass with mullions, in a dark frame.
+function Decor.shopfront(parent: Instance, cf: CFrame, w: number, h: number, lit: boolean, frame: Color3)
+	Decor.trim(parent, Vector3.new(w + 0.6, h + 0.6, 0.25), cf * CFrame.new(0, 0, -0.12), frame)
+	Decor.trim(parent, Vector3.new(w, h, 0.1), cf * CFrame.new(0, 0, -0.26), if lit then LIT else DARK_GLASS)
+	Decor.trim(
+		parent,
+		Vector3.new(w, h, 0.08),
+		cf * CFrame.new(0, 0, -0.34),
+		Color3.fromRGB(175, 210, 230),
+		Enum.Material.Glass
+	).Transparency =
+		0.65
+	local n = math.max(1, math.floor(w / 4))
+	for k = 1, n - 1 do
+		Decor.trim(parent, Vector3.new(0.25, h, 0.14), cf * CFrame.new(-w / 2 + w * k / n, 0, -0.4), frame)
+	end
+end
+
+-- A front door with a frame, panels and a knob.
+function Decor.door(parent: Instance, cf: CFrame, color: Color3, frame: Color3)
+	Decor.trim(parent, Vector3.new(4.8, 7.6, 0.3), cf * CFrame.new(0, 3.8, -0.1), frame)
+	Decor.trim(parent, Vector3.new(3.8, 6.9, 0.3), cf * CFrame.new(0, 3.45, -0.22), color, Enum.Material.Wood)
+	for _, y in { 2, 5 } do
+		Decor.trim(
+			parent,
+			Vector3.new(2.8, 2.2, 0.15),
+			cf * CFrame.new(0, y, -0.4),
+			color:Lerp(Color3.new(0, 0, 0), 0.18),
+			Enum.Material.Wood
+		)
+	end
+	local knob = Decor.trim(
+		parent,
+		Vector3.new(0.4, 0.4, 0.4),
+		cf * CFrame.new(1.4, 3.4, -0.5),
+		Color3.fromRGB(230, 190, 70),
+		Enum.Material.Metal
+	)
+	knob.Shape = Enum.PartType.Ball
+	Decor.trim(
+		parent,
+		Vector3.new(5.2, 0.4, 1.2),
+		cf * CFrame.new(0, 0.2, -0.6),
+		Color3.fromRGB(175, 170, 160),
+		Enum.Material.Concrete
+	)
+end
+
 export type BuildingOpts = {
 	color: Color3,
 	trim: Color3?,
@@ -94,6 +167,7 @@ export type BuildingOpts = {
 	lit: number?, -- share of windows with the lights on (0..1)
 	shop: { name: string, color: Color3 }?, -- storefront with an awning and a sign
 	door: boolean?,
+	firstRow: number?, -- height of the lowest row of upper windows (default 10)
 	rng: Random?,
 }
 
@@ -153,40 +227,22 @@ function Decor.building(
 			Enum.Material.Metal
 		)
 	end
-	-- upper windows: frame + glass, some of them lit
+	-- upper windows, some of them lit
 	local lit = o.lit or 0.4
 	local cols = math.max(1, math.floor((width - 2) / 7))
 	local span = width / cols
-	local row = 0
-	local y = 9
-	while y + 2.5 < height - 0.5 do
-		row += 1
+	local y = o.firstRow or 10
+	while y + 2.6 < height - 0.5 do
 		for i = 1, cols do
 			local x = -width / 2 + span * (i - 0.5)
-			local on = rng:NextNumber() < lit
-			Decor.trim(m, Vector3.new(3.4, 4.2, 0.3), cf * CFrame.new(x, y, -0.1), trim)
-			Decor.trim(
-				m,
-				Vector3.new(2.8, 3.6, 0.3),
-				cf * CFrame.new(x, y, -0.2),
-				if on then Color3.fromRGB(255, 214, 140) else Color3.fromRGB(70, 95, 125),
-				if on then Enum.Material.Neon else Enum.Material.Glass
-			)
+			Decor.window(m, cf * CFrame.new(x, y, 0), 2.6, 3.4, rng:NextNumber() < lit, trim)
 		end
 		y += 7
 	end
 	-- ground floor: a shop front or a door
 	local shop = o.shop
 	if shop then
-		Decor.trim(
-			m,
-			Vector3.new(width - 4, 4.6, 0.3),
-			cf * CFrame.new(0, 3.6, -0.15),
-			Color3.fromRGB(255, 220, 150),
-			Enum.Material.Neon
-		).Transparency =
-			0.35
-		Decor.trim(m, Vector3.new(width - 3.4, 5.2, 0.25), cf * CFrame.new(0, 3.6, -0.05), dark)
+		Decor.shopfront(m, cf * CFrame.new(0, 3.4, 0), width - 4, 4.6, true, dark)
 		-- striped awning
 		local stripes = math.max(2, math.floor((width - 2) / 2))
 		local w = (width - 2) / stripes
@@ -205,18 +261,10 @@ function Decor.building(
 			Decor.trim(m, Vector3.new(math.min(width - 4, 16), 1.8, 0.3), cf * CFrame.new(0, 8.4, -0.2), dark)
 		Decor.sign(board, Enum.NormalId.Front, shop.name, Color3.fromRGB(255, 240, 210), Enum.Font.FredokaOne)
 	elseif o.door ~= false then
-		Decor.trim(m, Vector3.new(4.6, 7.4, 0.3), cf * CFrame.new(0, 3.7, -0.1), trim)
-		Decor.trim(m, Vector3.new(3.8, 6.8, 0.3), cf * CFrame.new(0, 3.4, -0.2), dark, Enum.Material.Wood)
+		Decor.door(m, cf, dark, trim)
 		for _, x in { -width / 2 + 4, width / 2 - 4 } do
-			if math.abs(x) > 4 then
-				Decor.trim(m, Vector3.new(3.4, 3.6, 0.3), cf * CFrame.new(x, 4, -0.1), trim)
-				Decor.trim(
-					m,
-					Vector3.new(2.8, 3, 0.3),
-					cf * CFrame.new(x, 4, -0.2),
-					Color3.fromRGB(70, 95, 125),
-					Enum.Material.Glass
-				)
+			if math.abs(x) > 5 then
+				Decor.window(m, cf * CFrame.new(x, 4.2, 0), 2.6, 3, rng:NextNumber() < lit, trim)
 			end
 		end
 	end

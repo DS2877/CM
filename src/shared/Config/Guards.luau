@@ -1,6 +1,8 @@
 --!strict
 -- Guards (DESIGN.md §2 "Vakterna"). Speeds in studs/s, times in seconds, angles in degrees.
 
+local Bank = if script then require(script.Parent.Bank) else (require :: any)("./Bank")
+
 -- A post is where a guard sits or sleeps while he isn't awake (Steve's desk, Ron's chair, the
 -- pizza table). state: "Sleep" sees nothing, "Seated" / "Eat" see only SeatedViewMul as far.
 export type Post = { x: number, z: number, yaw: number, state: string }
@@ -137,5 +139,28 @@ local Guards = {
 		},
 	} :: { GuardDef },
 }
+
+-- Routes, posts and cameras are drawn on the same grid as Config/Bank and scaled the same way.
+do
+	local S = Bank.Scale
+	local function post(p: Post?)
+		if p then
+			p.x, p.z = p.x * S, p.z * S
+		end
+	end
+	for _, g in Guards.Roster do
+		g.start = { g.start[1] * S, g.start[2] * S }
+		for i, w in g.route do
+			g.route[i] = { w[1] * S, w[2] * S }
+		end
+		post(g.post)
+	end
+	for _, p in Guards.PizzaPosts do
+		post(p)
+	end
+	for _, c in Guards.Cameras do
+		c.x, c.z = c.x * S, c.z * S
+	end
+end
 
 return Guards
