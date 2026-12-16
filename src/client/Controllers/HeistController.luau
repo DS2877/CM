@@ -6,7 +6,6 @@
 -- M2: the pre-heist card, locks, the keycard, hiding, gadgets, the five nights and the feel in
 -- DESIGN.md §6 (hops, van loading, hit-stop, the dumpster flight, police lights, CLOSE CALL).
 
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -26,6 +25,8 @@ local Panel = require(script.Parent.Parent.Util.Panel)
 local Sound = require(script.Parent.Parent.Util.Sound)
 local Haptics = require(script.Parent.Parent.Util.Haptics)
 local HeistFX = require(script.Parent.Parent.Util.HeistFX)
+local Look = require(script.Parent.Parent.Util.Look)
+local VanModel = require(Shared.VanModel)
 local BankRender = require(script.Parent.BankRender)
 local GuardView = require(script.Parent.GuardView)
 local HeistUI = require(script.Parent.HeistUI)
@@ -60,7 +61,8 @@ type Current = {
 	camFocus: Vector3?, -- the camera follows this instead of you (dumpster flight)
 	freezeUntil: number, -- hit-stop: the camera holds still until then
 	flying: boolean, -- caught: you're flying into the dumpster (your character is hidden)
-	lighting: { [string]: any }?, -- saved Lighting before the Blackout
+	introStart: number?, -- the van is rolling up (os.clock() it started)
+	inVan: boolean, -- you're still inside the van (your character is hidden)
 }
 
 local current: Current? = nil
@@ -106,8 +108,6 @@ type Action = {
 	door: string?,
 }
 local action: Action = { kind = "none" }
-
-local GLASS = Color3.fromRGB(20, 22, 32)
 
 -- Helpers ---------------------------------------------------------------
 
@@ -231,44 +231,22 @@ local function setCharacterVisible(visible: boolean)
 	end
 end
 
--- Blackout: dark street, guards with flashlights, a small glow around you
+-- The look: dusk for a heist, moonlight in the Blackout (plus a small glow around you)
 local function applyNightLighting(c: Current)
-	if c.night.id ~= "Blackout" then
-		return
-	end
-	c.lighting = {
-		Ambient = Lighting.Ambient,
-		OutdoorAmbient = Lighting.OutdoorAmbient,
-		Brightness = Lighting.Brightness,
-		ClockTime = Lighting.ClockTime,
-		FogEnd = Lighting.FogEnd,
-		FogColor = Lighting.FogColor,
-	}
-	Lighting.Ambient = Color3.fromRGB(25, 25, 45)
-	Lighting.OutdoorAmbient = Color3.fromRGB(30, 30, 55)
-	Lighting.Brightness = 0.2
-	Lighting.ClockTime = 0
-	Lighting.FogColor = Color3.fromRGB(10, 10, 25)
-	Lighting.FogEnd = 260
+	Look.apply(if c.night.id == "Blackout" then "Blackout" else "Heist")
 	local root = rootPart()
-	if root and not root:FindFirstChild("ThiefGlow") then
+	if c.night.id == "Blackout" and root and not root:FindFirstChild("ThiefGlow") then
 		local glow = Instance.new("PointLight")
 		glow.Name = "ThiefGlow"
-		glow.Range = 14
-		glow.Brightness = 1.2
+		glow.Range = 16
+		glow.Brightness = 1.4
 		glow.Color = Color3.fromRGB(255, 230, 190)
 		glow.Parent = root
 	end
 end
 
-local function restoreLighting(c: Current)
-	local saved = c.lighting
-	if saved then
-		for k, v in saved do
-			(Lighting :: any)[k] = v
-		end
-		c.lighting = nil
-	end
+local function restoreLighting(_c: Current)
+	Look.apply("City")
 	local root = rootPart()
 	local glow = root and root:FindFirstChild("ThiefGlow")
 	if glow then
@@ -331,28 +309,28 @@ local function setAction(a: Action, c: Current)
 		sub = string.format("%s %s", info.name, Format.cash(item.value))
 	elseif a.kind == "heavy" and item then
 		color, dark, text = Color3.fromRGB(150, 150, 160), Color3.fromRGB(50, 50, 60), "TOO HEAVY"
-		sub = "Load the van first"
+		sub = "Load the van"
 	elseif a.kind == "load" then
 		color, dark, text = Color3.fromRGB(90, 220, 90), Color3.fromRGB(20, 90, 20), "LOAD VAN"
-		sub = "Then it's safe"
+		sub = "Safe in the van"
 	elseif a.kind == "drive" then
 		color, dark, text = Color3.fromRGB(255, 80, 60), Color3.fromRGB(120, 20, 10), "DRIVE!"
-		sub = "End the heist"
+		sub = "End heist"
 	elseif a.kind == "keycard" then
 		color, dark, text = Color3.fromRGB(80, 220, 255), Color3.fromRGB(20, 80, 120), "GRAB"
-		sub = "Keycard: opens the vault"
+		sub = "Keycard"
 	elseif a.kind == "lock" then
 		color, dark, text = Color3.fromRGB(255, 200, 60), Color3.fromRGB(120, 80, 10), "PICK LOCK"
-		sub = string.format("%d good taps", c.locks[a.door or ""] or 0)
+		sub = string.format("%d taps", c.locks[a.door or ""] or 0)
 	elseif a.kind == "tap" then
 		color, dark, text = Color3.fromRGB(90, 230, 100), Color3.fromRGB(20, 90, 20), "TAP!"
-		sub = "When it's green"
+		sub = "On green"
 	elseif a.kind == "open" then
 		color, dark, text = Color3.fromRGB(80, 220, 255), Color3.fromRGB(20, 80, 120), "OPEN"
-		sub = "Use the keycard"
+		sub = "Keycard"
 	elseif a.kind == "hide" then
 		color, dark, text = Color3.fromRGB(120, 200, 120), Color3.fromRGB(30, 80, 30), "HIDE"
-		sub = "Guards can't see you"
+		sub = ""
 	elseif a.kind == "leave" then
 		color, dark, text = Color3.fromRGB(120, 200, 120), Color3.fromRGB(30, 80, 30), "COME OUT"
 		sub = "Hiding..."
@@ -369,6 +347,7 @@ local function setAction(a: Action, c: Current)
 	actionLabel.Text = text
 	actionSub.Text = sub
 	actionButton.AutoButtonColor = a.kind ~= "none" and a.kind ~= "heavy"
+	actionButton.Visible = a.kind ~= "none"
 	-- highlight the item you'd grab
 	if (a.kind == "grab" or a.kind == "heavy") and a.itemId then
 		local m = c.built.items[a.itemId]
@@ -396,13 +375,6 @@ local function evaluateAction(c: Current)
 		setAction({ kind = "tap", door = picking }, c)
 		return
 	end
-	local vb = Bank.VanBack
-	local nearVan = (x - vb.x) ^ 2 + (z - vb.z) ^ 2 <= HeistConfig.VanRange ^ 2
-	local slots = stackSlots()
-	if nearVan then
-		setAction({ kind = if slots > 0 then "load" else "drive" }, c)
-		return
-	end
 	-- a locked door in reach
 	local bestDoor, bestDoorD = nil, HeistConfig.LockRange ^ 2
 	for id in c.locks do
@@ -413,6 +385,14 @@ local function evaluateAction(c: Current)
 				bestDoor, bestDoorD = id, d
 			end
 		end
+	end
+	-- the van, unless you're standing closer to a locked door (the front door is near the van)
+	local vb = Bank.VanBack
+	local vanD = (x - vb.x) ^ 2 + (z - vb.z) ^ 2
+	local slots = stackSlots()
+	if vanD <= HeistConfig.VanRange ^ 2 and (not bestDoor or vanD < bestDoorD) then
+		setAction({ kind = if slots > 0 then "load" else "drive" }, c)
+		return
 	end
 	if bestDoor then
 		local open = bestDoor == Bank.VaultDoor and c.keycard == "carried"
@@ -472,6 +452,7 @@ local function teardown()
 	local camera = workspace.CurrentCamera
 	if camera then
 		camera.CameraType = Enum.CameraType.Custom
+		camera.FieldOfView = 70
 	end
 end
 
@@ -521,7 +502,8 @@ local function onBegin(data: any)
 		camFocus = nil,
 		freezeUntil = 0,
 		flying = false,
-		lighting = nil,
+		introStart = nil,
+		inVan = false,
 	}
 	current = c
 	resultGui.Enabled = false
@@ -539,30 +521,102 @@ local function onBegin(data: any)
 	end
 end
 
+-- The arrival: the van rolls down the street, stops with a bounce, the back doors swing open and
+-- you hop out. The server keeps you still and unseen meanwhile (Config/Heist IntroSeconds).
+local INTRO_DRIVE = 0.55 -- share of the intro the van is driving
+local function playIntro(c: Current)
+	local van = c.built.van
+	local home = van:GetPivot()
+	local road = home - Vector3.new(80, 0, 0)
+	VanModel.setDoors(van, false)
+	van:PivotTo(road)
+	c.introStart = os.clock()
+	c.inVan = true
+	Sound.play("Drive")
+	hud.Enabled = false
+	UI.tween(loading, 0.4, { BackgroundTransparency = 1 })
+	task.delay(0.4, function()
+		loading.Visible = false
+	end)
+	local total = HeistConfig.IntroSeconds
+	local drive = total * INTRO_DRIVE
+	task.spawn(function()
+		local t0 = os.clock()
+		local stopped = false
+		while current == c do
+			local t = os.clock() - t0
+			if t < drive then
+				local k = t / drive
+				van:PivotTo(road:Lerp(home, 1 - (1 - k) ^ 3))
+			elseif not stopped then
+				stopped = true
+				van:PivotTo(home)
+				VanModel.setDoors(van, true)
+				HeistFX.vanSink(van, 0.3)
+				task.delay(0.25, function()
+					if current == c then
+						c.inVan = false
+						Sound.play("Open")
+					end
+				end)
+			end
+			if t >= total then
+				break
+			end
+			RunService.Heartbeat:Wait()
+		end
+		if current ~= c then
+			return
+		end
+		c.introStart = nil
+		c.inVan = false
+		hud.Enabled = true
+		if c.first then
+			setHint("Grab something shiny!", 7)
+		else
+			showBig(c.night.name, Color3.fromRGB(255, 210, 70), 1.6)
+			setHint(c.night.text, 5)
+		end
+		refreshHud()
+	end)
+end
+
+-- The intro camera: from across the street watching the van arrive, then it glides to the
+-- usual heist view. Returns the camera CFrame, or nil when the intro is over.
+local function introCamera(c: Current, gameplay: CFrame): CFrame?
+	local start = c.introStart
+	if not start then
+		return nil
+	end
+	local t = os.clock() - start
+	local total = HeistConfig.IntroSeconds
+	local vanPos = c.built.van:GetPivot().Position
+	local home = c.origin + Vector3.new(Bank.Van.x, 0, Bank.Van.z)
+	local street =
+		CFrame.lookAt(home + Vector3.new(-10, 7, -24), vanPos:Lerp(home, 0.5) + Vector3.new(0, 2.5, 6))
+	local blendFrom = total * INTRO_DRIVE + 0.35
+	if t < blendFrom then
+		return street
+	end
+	local k = math.clamp((t - blendFrom) / (total - blendFrom), 0, 1)
+	k = k * k * (3 - 2 * k)
+	return street:Lerp(gameplay, k)
+end
+
 local function onInHeistChanged()
 	local inHeist = player:GetAttribute("InHeist") == true
 	local c = current
 	if inHeist and c then
-		hud.Enabled = true
 		card.close()
-		UI.tween(loading, 0.5, { BackgroundTransparency = 1 })
-		task.delay(0.5, function()
-			loading.Visible = false
-		end)
 		local g = player:GetAttribute("HeistGadget")
 		c.gadget = if typeof(g) == "string" and g ~= "" then g else nil
 		applyNightLighting(c)
-		if c.first then
-			setHint("Grab something shiny!", 7)
-		else
-			showBig(c.night.name, Color3.fromRGB(255, 210, 70), 2)
-			setHint(c.night.text, 5)
-		end
-		refreshHud()
 		local camera = workspace.CurrentCamera
 		if camera then
 			camera.CameraType = Enum.CameraType.Scriptable
+			camera.FieldOfView = HeistConfig.CameraFov
 		end
+		playIntro(c)
 	end
 end
 
@@ -639,7 +693,7 @@ local function onEvent(e: any)
 		c.van = e.van
 		local root = rootPart()
 		local from = if root then root.Position else c.origin + Vector3.new(Bank.VanBack.x, 0, Bank.VanBack.z)
-		local vanBack = c.origin + Vector3.new(Bank.Van.x, 2.5, Bank.Van.z)
+		local vanBack = c.origin + Vector3.new(Bank.VanBack.x + 3, 3, Bank.VanBack.z)
 		local count = #kinds
 		-- loot flies in one by one, the value ticks up with each, the pitch climbs
 		HeistFX.loadVan(c.built.model, kinds, from, vanBack, c.built.van, function(i)
@@ -979,106 +1033,96 @@ local function buildHud()
 		BackgroundTransparency = 1,
 		Parent = hud,
 	})
-	-- Siren 0..5, top center
+	-- Siren 0..5, top centre: a slim glass bar
 	local siren = UI.new("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 20),
-		Size = UDim2.fromOffset(300, 64),
-		BackgroundColor3 = GLASS,
-		BackgroundTransparency = 0.2,
+		Position = UDim2.new(0.5, 0, 0, 8),
+		Size = UDim2.fromOffset(236, 48),
+		BackgroundColor3 = UI.Glass,
+		BackgroundTransparency = UI.GlassTransparency,
 		Parent = layer,
-	}, { UI.corner(18), UI.stroke(Color3.fromRGB(255, 90, 70), 2.5) })
+	}, { UI.corner(16), UI.stroke(Color3.new(1, 1, 1), 1.5, 0.82) })
 	UI.scaleObject(siren)
 	UI.label({
-		Position = UDim2.fromOffset(8, 6),
-		Size = UDim2.fromOffset(32, 32),
+		Position = UDim2.fromOffset(8, 7),
+		Size = UDim2.fromOffset(22, 22),
 		Text = "🚨",
 		Font = Enum.Font.GothamBold,
 		Parent = siren,
 	})
 	for i = 1, 5 do
 		local pip = UI.new("Frame", {
-			Position = UDim2.fromOffset(46 + (i - 1) * 48, 10),
-			Size = UDim2.fromOffset(40, 24),
+			Position = UDim2.fromOffset(38 + (i - 1) * 39, 11),
+			Size = UDim2.fromOffset(33, 14),
 			BackgroundColor3 = Color3.fromRGB(60, 60, 70),
 			Parent = siren,
-		}, { UI.corner(8), UI.stroke(Color3.fromRGB(20, 20, 25), 2) })
+		}, { UI.corner(7) })
 		table.insert(pips, pip)
 	end
-	alarmLabel = UI.bigText({
-		Position = UDim2.fromOffset(10, 38),
-		Size = UDim2.new(1, -20, 0, 22),
+	alarmLabel = UI.label({
+		Position = UDim2.fromOffset(10, 29),
+		Size = UDim2.new(1, -20, 0, 15),
 		Text = "ALARM 0",
+		TextColor3 = Color3.fromRGB(230, 230, 240),
 		Parent = siren,
 	})
 	policeLabel = UI.bigText({
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 90),
-		Size = UDim2.fromOffset(420, 52),
+		Position = UDim2.new(0.5, 0, 0, 64),
+		Size = UDim2.fromOffset(320, 40),
 		Text = "",
 		TextColor3 = Color3.fromRGB(255, 90, 90),
 		Visible = false,
 		Parent = layer,
-	}, Color3.fromRGB(20, 10, 40), 3.5)
+	}, Color3.fromRGB(20, 10, 40), 3)
 	UI.scaleObject(policeLabel)
-	hint = UI.bigText({
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 150),
-		Size = UDim2.fromOffset(520, 36),
+	-- hints sit low in the middle, out of the way of the action
+	hint = UI.label({
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -18),
+		Size = UDim2.fromOffset(440, 28),
 		Text = "",
-		TextColor3 = Color3.fromRGB(255, 240, 200),
+		TextColor3 = Color3.fromRGB(255, 244, 220),
 		Parent = layer,
 	})
+	UI.textStroke(Color3.fromRGB(15, 12, 20), 2).Parent = hint
 	UI.scaleObject(hint)
 
-	-- Van value and stack, top-left (same spot as Cash/Rep in the city)
-	local function pill(y: number, icon: string, color: Color3): TextLabel
-		local f = UI.new("Frame", {
-			Position = UDim2.fromOffset(14, y),
-			Size = UDim2.fromOffset(170, 40),
-			BackgroundColor3 = GLASS,
-			BackgroundTransparency = 0.25,
-			Parent = layer,
-		}, { UI.corner(20), UI.stroke(color, 2.5) })
-		UI.scaleObject(f)
-		UI.label({
-			Position = UDim2.fromOffset(6, 4),
-			Size = UDim2.fromOffset(32, 32),
-			Text = icon,
-			Font = Enum.Font.GothamBold,
-			Parent = f,
-		})
-		return UI.bigText({
-			Position = UDim2.fromOffset(42, 6),
-			Size = UDim2.new(1, -52, 0, 28),
-			Text = "",
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextColor3 = color,
-			Parent = f,
-		})
-	end
-	vanLabel = pill(56, "🚐", Color3.fromRGB(120, 235, 120))
-	stackLabel = pill(102, "🎒", Color3.fromRGB(120, 200, 255))
+	-- Van value and stack in the top bar (same row as Cash/Rep in the city)
+	local top = UI.topRow(layer)
+	local _vanPill, van = UI.pill(top, "🚐", Color3.fromRGB(130, 240, 130), 140, 1)
+	local _stackPill, stack = UI.pill(top, "🎒", Color3.fromRGB(130, 205, 255), 110, 2)
+	vanLabel, stackLabel = van, stack
 
-	-- Big action button: right edge, above the jump button. THROW and the gadget to its left.
+	-- Thumb buttons, bottom right: the big round action button, THROW to its left, the gadget
+	-- above it.
 	local holder = UI.new("Frame", {
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -20, 1, -140),
-		Size = UDim2.fromOffset(430, 130),
+		Position = UDim2.new(1, -18, 1, -18),
+		Size = UDim2.fromOffset(250, 230),
 		BackgroundTransparency = 1,
 		Parent = layer,
 	})
 	UI.scaleObject(holder)
+	local function round(b: GuiObject)
+		local corner = b:FindFirstChildOfClass("UICorner")
+		if corner then
+			corner.CornerRadius = UDim.new(0.5, 0)
+		end
+	end
 	actionButton, actionLabel = Panel.button({
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.fromScale(1, 1),
-		Size = UDim2.fromOffset(180, 124),
+		Size = UDim2.fromOffset(132, 132),
+		Visible = false,
 		Parent = holder,
 	}, Color3.fromRGB(90, 90, 100), Color3.fromRGB(30, 30, 40), "GRAB")
-	actionLabel.Size = UDim2.new(1, -12, 0, 66)
+	round(actionButton)
+	actionLabel.Position = UDim2.fromOffset(12, 34)
+	actionLabel.Size = UDim2.new(1, -24, 0, 40)
 	actionSub = UI.label({
-		Position = UDim2.new(0, 8, 1, -46),
-		Size = UDim2.new(1, -16, 0, 36),
+		Position = UDim2.new(0, 20, 0, 78),
+		Size = UDim2.new(1, -40, 0, 22),
 		Text = "",
 		Font = Enum.Font.FredokaOne,
 		TextWrapped = true,
@@ -1110,22 +1154,31 @@ local function buildHud()
 	end)
 	throwButton = Panel.button({
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -192, 1, -10),
-		Size = UDim2.fromOffset(130, 84),
+		Position = UDim2.new(1, -146, 1, -2),
+		Size = UDim2.fromOffset(92, 92),
 		Visible = false,
 		Parent = holder,
 	}, Color3.fromRGB(255, 170, 40), Color3.fromRGB(120, 60, 10), "THROW")
+	round(throwButton)
+	local throwLabel = throwButton:FindFirstChildWhichIsA("TextLabel")
+	if throwLabel then
+		throwLabel.Position = UDim2.fromOffset(12, 30)
+		throwLabel.Size = UDim2.new(1, -24, 0, 32)
+	end
 	throwButton.Activated:Connect(function()
 		Remotes.get(Remotes.Names.HeistThrow):FireServer()
 		UI.bump(throwButton)
 	end)
 	gadgetButton, gadgetLabel = Panel.button({
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -330, 1, -10),
-		Size = UDim2.fromOffset(84, 84),
+		Position = UDim2.new(1, -28, 1, -144),
+		Size = UDim2.fromOffset(76, 76),
 		Visible = false,
 		Parent = holder,
 	}, Color3.fromRGB(170, 120, 255), Color3.fromRGB(60, 30, 120), "💨")
+	round(gadgetButton)
+	gadgetLabel.Position = UDim2.fromOffset(16, 16)
+	gadgetLabel.Size = UDim2.new(1, -32, 1, -32)
 	gadgetButton.Activated:Connect(function()
 		local c = current
 		if not c or c.gadgetUsed then
@@ -1146,8 +1199,8 @@ local function buildHud()
 
 	bigText = UI.bigText({
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.36),
-		Size = UDim2.fromOffset(560, 60),
+		Position = UDim2.fromScale(0.5, 0.3),
+		Size = UDim2.fromOffset(480, 50),
 		Text = "",
 		TextTransparency = 1,
 		Parent = layer,
@@ -1320,7 +1373,7 @@ function HeistController.start()
 			edges.Right.BackgroundTransparency = a
 		end
 		-- you vanish while hiding (inside the locker/box/plant) and during the dumpster flight
-		local wantVisible = player:GetAttribute("Hidden") ~= true and not c.flying
+		local wantVisible = player:GetAttribute("Hidden") ~= true and not c.flying and not c.inVan
 		if wantVisible ~= charVisible then
 			charVisible = wantVisible
 			setCharacterVisible(wantVisible)
@@ -1336,6 +1389,12 @@ function HeistController.start()
 			end
 			local focus = c.camFocus or root.Position
 			local want = focus + Vector3.new(0, HeistConfig.CameraHeight, -HeistConfig.CameraBack)
+			local intro = introCamera(c, CFrame.lookAt(want, focus + Vector3.new(0, 0, 4)))
+			if intro then
+				camPos = want
+				camera.CFrame = intro
+				return
+			end
 			local prev = camPos
 			camPos = if prev and (prev - want).Magnitude < 40
 				then prev:Lerp(want, math.min(1, dt * 8))

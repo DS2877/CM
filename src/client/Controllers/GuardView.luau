@@ -145,30 +145,35 @@ local function buildGuard(def: any, parent: Instance, blackout: boolean): (Model
 		torch.Parent = head
 	end
 
+	-- marks over the head are sized in studs, so they stay in proportion with the guard
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(70, 90)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 3.4 * (def.scale or 1), 0)
+	gui.Size = UDim2.fromScale(3.2, 4)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 2.6 * scale, 0)
 	gui.LightInfluence = 0
 	gui.AlwaysOnTop = true
 	gui.Parent = head
 	local mark = Instance.new("TextLabel")
 	mark.BackgroundTransparency = 1
-	mark.Size = UDim2.new(1, 0, 0, 60)
+	mark.Size = UDim2.fromScale(1, 0.62)
 	mark.Font = Enum.Font.LuckiestGuy
 	mark.TextScaled = true
 	mark.Text = ""
 	mark.TextColor3 = Color3.fromRGB(255, 220, 60)
 	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 3
+	stroke.Thickness = 2.5
 	stroke.Color = Color3.fromRGB(30, 20, 10)
 	stroke.Parent = mark
 	mark.Parent = gui
 	local bar = Instance.new("Frame")
-	bar.Position = UDim2.new(0.15, 0, 0, 64)
-	bar.Size = UDim2.new(0.7, 0, 0, 10)
+	bar.Position = UDim2.fromScale(0.15, 0.66)
+	bar.Size = UDim2.fromScale(0.7, 0.09)
 	bar.BackgroundColor3 = Color3.fromRGB(30, 25, 30)
+	bar.BorderSizePixel = 0
 	bar.Visible = false
 	bar.Parent = gui
+	local barCorner = Instance.new("UICorner")
+	barCorner.CornerRadius = UDim.new(0.5, 0)
+	barCorner.Parent = bar
 	local fill = Instance.new("Frame")
 	fill.Size = UDim2.fromScale(0, 1)
 	fill.BackgroundColor3 = Color3.fromRGB(255, 160, 40)
@@ -177,8 +182,8 @@ local function buildGuard(def: any, parent: Instance, blackout: boolean): (Model
 	local brain = Instance.new("TextLabel")
 	brain.BackgroundTransparency = 0.3
 	brain.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
-	brain.Position = UDim2.new(-0.5, 0, 0, 76)
-	brain.Size = UDim2.new(2, 0, 0, 16)
+	brain.Position = UDim2.fromScale(-0.5, 0.8)
+	brain.Size = UDim2.fromScale(2, 0.16)
 	brain.Font = Enum.Font.GothamBold
 	brain.TextScaled = true
 	brain.TextColor3 = Color3.new(1, 1, 1)
@@ -452,6 +457,7 @@ function GuardView.create(
 					local bar = v.fill.Parent :: Frame
 					bar.Visible = state == "Suspicious"
 					v.fill.Size = UDim2.fromScale(to.meter, 1)
+					v.mark.TextTransparency = 0
 					if state == "Chase" then
 						v.mark.Text = "!"
 						v.mark.TextColor3 = Color3.fromRGB(255, 60, 60)
@@ -462,8 +468,9 @@ function GuardView.create(
 						v.mark.Text = "!?"
 						v.mark.TextColor3 = Color3.fromRGB(120, 220, 255)
 					elseif state == "Sleep" then
-						v.mark.Text = if math.floor(now * 1.5) % 2 == 0 then "z" else "Zz"
+						v.mark.Text = if math.floor(now * 1.5) % 2 == 0 then "z" else "zz"
 						v.mark.TextColor3 = Color3.fromRGB(200, 220, 255)
+						v.mark.TextTransparency = 0.25
 					elseif state == "Eat" then
 						v.mark.Text = "🍕"
 					elseif state == "Seated" then

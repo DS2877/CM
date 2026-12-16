@@ -1,6 +1,6 @@
 --!strict
--- The city (M0/M1): an empty street with your hideout and the getaway van. Built in code by the
--- server and shared by everyone. Businesses, levels and the district come in M3.
+-- The city: a street with your hideout, its neighbours and the getaway van parked at the curb.
+-- Built in code by the server (Shared/Decor) and shared by everyone. Businesses come in M3.
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -15,80 +15,45 @@ local City = {}
 local vanTouched: ((player: Player) -> ())? = nil
 local spawnCFrame = CFrame.new()
 
-local function part(
-	parent: Instance,
-	name: string,
-	size: Vector3,
-	pos: Vector3,
-	color: Color3,
-	material: Enum.Material?
-): Part
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Anchored = true
-	p.Size = size
-	p.Position = pos
-	p.Color = color
-	p.Material = material or Enum.Material.SmoothPlastic
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Parent = parent
-	return p
-end
+local Decor = require(Shared.Decor)
 
-local function sign(target: BasePart, face: Enum.NormalId, text: string, color: Color3)
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = face
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 25
-	gui.LightInfluence = 0.3
-	gui.Parent = target
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
-	label.Text = text
-	label.TextScaled = true
-	label.Font = Enum.Font.LuckiestGuy
-	label.TextColor3 = color
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 3
-	stroke.Color = Color3.fromRGB(30, 25, 30)
-	stroke.Parent = label
-	label.Parent = gui
-end
+local SHOPS = {
+	{ name = "DONUTS", color = Color3.fromRGB(240, 120, 160) },
+	{ name = "BOOKS", color = Color3.fromRGB(70, 140, 200) },
+	{ name = "PHONE FIX", color = Color3.fromRGB(90, 190, 120) },
+	{ name = "FLOWERS", color = Color3.fromRGB(250, 180, 60) },
+}
+local COLORS = {
+	Color3.fromRGB(176, 112, 92),
+	Color3.fromRGB(120, 140, 165),
+	Color3.fromRGB(205, 175, 125),
+	Color3.fromRGB(140, 120, 160),
+	Color3.fromRGB(110, 150, 130),
+	Color3.fromRGB(190, 135, 110),
+}
 
--- A building block with a row of windows facing the street (`facing` = +1 north side faces -z).
-local function building(
-	parent: Instance,
-	x: number,
-	width: number,
-	height: number,
-	north: boolean,
-	color: Color3
-)
+-- Buildings with their fronts on the sidewalk, filling x1..x2 on one side of the street.
+local shopCount = 0
+local function row(world: Instance, north: boolean, x1: number, x2: number, rng: Random)
 	local s = CityConfig.Street
-	local depth = s.BuildingDepth
 	local edge = s.RoadWidth / 2 + s.SidewalkWidth
-	local zc = if north then edge + depth / 2 else -(edge + depth / 2)
-	local front = if north then edge else -edge
-	local dir = if north then -1 else 1
-	part(
-		parent,
-		"Building",
-		Vector3.new(width, height, depth),
-		Vector3.new(x, height / 2, zc),
-		color,
-		Enum.Material.Brick
-	)
-	for row = 1, math.floor((height - 4) / 7) do
-		part(
-			parent,
-			"Windows",
-			Vector3.new(width - 4, 3, 0.4),
-			Vector3.new(x, 3 + row * 7, front + dir * 0.1),
-			Color3.fromRGB(255, 225, 150),
-			Enum.Material.Glass
-		)
+	local z = if north then edge else -edge
+	local x = x1
+	while x2 - x >= 16 do
+		local width = math.min(rng:NextInteger(4, 6) * 4, x2 - x)
+		if x2 - x - width < 16 then
+			width = x2 - x
+		end
+		local cx = x + width / 2
+		shopCount += 1
+		local cf = CFrame.lookAt(Vector3.new(cx, 0, z), Vector3.new(cx, 0, 0))
+		Decor.building(world, cf, width - 0.4, rng:NextInteger(3, 5) * 7 + 2, s.BuildingDepth, {
+			color = COLORS[rng:NextInteger(1, #COLORS)],
+			lit = 0.25,
+			shop = if shopCount % 3 == 1 then SHOPS[(shopCount // 3) % #SHOPS + 1] else nil,
+			rng = rng,
+		})
+		x += width
 	end
 end
 
@@ -97,129 +62,147 @@ function City.build()
 	local world = Instance.new("Folder")
 	world.Name = "City"
 	world.Parent = workspace
+	local rng = Random.new(2026)
 
 	local halfRoad = s.RoadWidth / 2
 	local sidewalk = s.SidewalkWidth
-	part(
+	local edge = halfRoad + sidewalk
+	Decor.part(
 		world,
-		"Ground",
-		Vector3.new(s.Length + 120, 1, 260),
-		Vector3.new(0, -0.5, 0),
-		Color3.fromRGB(95, 150, 80),
+		Vector3.new(s.Length + 400, 1, 400),
+		CFrame.new(0, -0.5, 0),
+		Color3.fromRGB(110, 160, 90),
 		Enum.Material.Grass
 	)
-	part(
-		world,
-		"Road",
-		Vector3.new(s.Length, 0.2, s.RoadWidth),
-		Vector3.new(0, 0.1, 0),
-		Color3.fromRGB(60, 62, 70),
-		Enum.Material.Asphalt
-	)
-	for i = -5, 5 do
-		part(
-			world,
-			"Line",
-			Vector3.new(6, 0.05, 0.6),
-			Vector3.new(i * 18, 0.22, 0),
-			Color3.fromRGB(240, 210, 80)
-		)
-	end
-	for _, side in { 1, -1 } do
-		part(
-			world,
-			"Sidewalk",
-			Vector3.new(s.Length, 0.6, sidewalk),
-			Vector3.new(0, 0.3, side * (halfRoad + sidewalk / 2)),
-			Color3.fromRGB(200, 190, 175),
-			Enum.Material.Concrete
-		)
+	Decor.road(world, -s.Length / 2, s.Length / 2, 0, s.RoadWidth, sidewalk)
+	-- crossings at both ends
+	for _, x in { -s.Length / 2 + 14, s.Length / 2 - 14 } do
+		for k = -5, 5 do
+			Decor.trim(
+				world,
+				Vector3.new(5, 0.05, 1.2),
+				CFrame.new(x, 0.23, k * 2.1),
+				Color3.fromRGB(240, 240, 235)
+			)
+		end
 	end
 
-	-- Your hideout (identity color orange) in the middle of the north side
-	local edge = halfRoad + sidewalk
-	local hideout = part(
+	-- Your hideout (identity colour orange) in the middle of the north side
+	local hcf = CFrame.lookAt(Vector3.new(0, 0, edge), Vector3.new(0, 0, 0))
+	local hideout = Decor.building(world, hcf, 30, 18, s.BuildingDepth, {
+		color = Color3.fromRGB(150, 92, 68),
+		trim = Color3.fromRGB(240, 220, 190),
+		lit = 0.6,
+		door = false,
+		rng = rng,
+	})
+	hideout.Name = "Hideout"
+	-- big orange garage door with ribs, a side door and the sign
+	Decor.trim(world, Vector3.new(15, 9, 0.3), hcf * CFrame.new(-4, 4.5, -0.1), Color3.fromRGB(60, 45, 40))
+	for k = 0, 7 do
+		Decor.trim(
+			world,
+			Vector3.new(14, 0.9, 0.3),
+			hcf * CFrame.new(-4, 0.6 + k * 1.05, -0.25),
+			if k % 2 == 0 then Color3.fromRGB(245, 140, 45) else Color3.fromRGB(225, 120, 35),
+			Enum.Material.Metal
+		)
+	end
+	Decor.trim(
 		world,
-		"Hideout",
-		Vector3.new(30, 16, s.BuildingDepth),
-		Vector3.new(0, 8, edge + s.BuildingDepth / 2),
-		Color3.fromRGB(150, 95, 70),
-		Enum.Material.Brick
+		Vector3.new(4.6, 7.4, 0.3),
+		hcf * CFrame.new(9, 3.7, -0.1),
+		Color3.fromRGB(240, 220, 190)
 	)
-	local board = part(
+	Decor.trim(
 		world,
-		"HideoutSign",
-		Vector3.new(22, 4, 0.6),
-		Vector3.new(0, 12, edge - 0.4),
-		Color3.fromRGB(245, 150, 50),
-		Enum.Material.Wood
-	)
-	sign(board, Enum.NormalId.Front, "THE HIDEOUT", Color3.fromRGB(255, 245, 225))
-	part(
-		world,
-		"Door",
-		Vector3.new(6, 8, 0.4),
-		Vector3.new(0, 4, edge - 0.1),
+		Vector3.new(3.8, 6.8, 0.3),
+		hcf * CFrame.new(9, 3.4, -0.2),
 		Color3.fromRGB(70, 45, 35),
 		Enum.Material.Wood
 	)
-	local _ = hideout
-
-	-- Rundown neighbours (they become your businesses in M3)
-	local colors = {
-		Color3.fromRGB(120, 120, 135),
-		Color3.fromRGB(140, 110, 100),
-		Color3.fromRGB(105, 125, 120),
-		Color3.fromRGB(130, 115, 140),
-	}
-	local i = 0
-	for _, x in { -84, -54, -26, 26, 54, 84 } do
-		i += 1
-		building(world, x, 24, 14 + (i % 3) * 6, true, colors[i % #colors + 1])
-		building(world, x + 6, 26, 12 + ((i + 1) % 3) * 7, false, colors[(i + 1) % #colors + 1])
-	end
-	building(world, 0, 36, 22, false, Color3.fromRGB(115, 105, 125))
-
-	-- Street lamps
-	for _, x in { -70, -35, 35, 70 } do
-		part(
-			world,
-			"LampPost",
-			Vector3.new(0.6, 12, 0.6),
-			Vector3.new(x, 6, edge - 1),
-			Color3.fromRGB(50, 50, 60),
-			Enum.Material.Metal
-		)
-		local bulb = part(
-			world,
-			"Lamp",
-			Vector3.new(1.6, 1, 1.6),
-			Vector3.new(x, 12.4, edge - 1),
-			Color3.fromRGB(255, 230, 170),
-			Enum.Material.Neon
-		)
-		local light = Instance.new("PointLight")
-		light.Range = 22
-		light.Brightness = 1.2
-		light.Color = Color3.fromRGB(255, 220, 160)
-		light.Parent = bulb
-	end
-
-	-- Your getaway van (back doors towards the hideout)
-	local van = CityConfig.VanSpot
-	local vanCf = CFrame.new(van.x, 0.2, van.z)
-	VanModel.build(vanCf, Color3.fromRGB(240, 120, 40), world, "HEIST")
-	local zoneSize = CityConfig.VanZone
-	local zone = part(
+	local board = Decor.trim(
 		world,
-		"VanZone",
-		Vector3.new(zoneSize[1], zoneSize[2], zoneSize[3]),
-		Vector3.new(van.x, 2, van.z + 7.5),
-		Color3.fromRGB(255, 220, 80),
+		Vector3.new(20, 3.4, 0.5),
+		hcf * CFrame.new(-1, 11.5, -0.35),
+		Color3.fromRGB(35, 30, 38),
+		Enum.Material.Wood
+	)
+	Decor.sign(board, Enum.NormalId.Front, "THE HIDEOUT", Color3.fromRGB(255, 170, 60), Enum.Font.LuckiestGuy)
+	local glow = Instance.new("SpotLight")
+	glow.Face = Enum.NormalId.Front
+	glow.Range = 14
+	glow.Angle = 100
+	glow.Brightness = 1.5
+	glow.Color = Color3.fromRGB(255, 190, 120)
+	glow.Parent = board
+
+	-- Neighbours on both sides (they become your businesses in M3)
+	local half = s.Length / 2
+	row(world, true, -half, -15, rng)
+	row(world, true, 15, half, rng)
+	row(world, false, -half, half, rng)
+
+	-- Street life: lamps, trees, benches, a hydrant and parked cars
+	for _, x in { -90, -54, -18, 18, 54, 90 } do
+		Decor.lamp(world, CFrame.lookAt(Vector3.new(x, 0.6, halfRoad + 1.2), Vector3.new(x, 0.6, 0)))
+		Decor.lamp(
+			world,
+			CFrame.lookAt(Vector3.new(x + 18, 0.6, -halfRoad - 1.2), Vector3.new(x + 18, 0.6, 0))
+		)
+	end
+	for _, x in { -72, -36, 36, 72, 100 } do
+		Decor.tree(world, Vector3.new(x, 0.6, halfRoad + 3), 1, rng)
+		Decor.tree(world, Vector3.new(x - 10, 0.6, -halfRoad - 3), 1, rng)
+	end
+	Decor.bench(world, CFrame.lookAt(Vector3.new(-26, 0.6, edge - 2), Vector3.new(-26, 0.6, 0)))
+	Decor.bench(world, CFrame.lookAt(Vector3.new(30, 0.6, -edge + 2), Vector3.new(30, 0.6, 0)))
+	Decor.hydrant(world, Vector3.new(16, 0.6, halfRoad + 1.5))
+	local carColors = {
+		Color3.fromRGB(80, 140, 220),
+		Color3.fromRGB(235, 205, 80),
+		Color3.fromRGB(120, 190, 150),
+		Color3.fromRGB(220, 90, 90),
+	}
+	for i, x in { -60, 40, 80 } do
+		Decor.car(
+			world,
+			CFrame.lookAt(Vector3.new(x, 0.2, halfRoad - 3.6), Vector3.new(x + 1, 0.2, halfRoad - 3.6)),
+			carColors[i]
+		)
+	end
+	for i, x in { -80, -30, 60 } do
+		Decor.car(
+			world,
+			CFrame.lookAt(Vector3.new(x, 0.2, -halfRoad + 3.6), Vector3.new(x - 1, 0.2, -halfRoad + 3.6)),
+			carColors[i % #carColors + 1]
+		)
+	end
+
+	-- Your getaway van, parked at the curb in front of the hideout (cab towards +x)
+	local van = CityConfig.VanSpot
+	local vanCf = CFrame.lookAt(Vector3.new(van.x, 0.2, van.z), Vector3.new(van.x + 1, 0.2, van.z))
+	VanModel.build(vanCf, Color3.fromRGB(240, 120, 40), world, "HEIST", false)
+	-- Walk to its back doors to start a heist (the HEIST! button does the same)
+	local zoneSize = CityConfig.VanZone
+	local backX = van.x - VanModel.BackOffset - zoneSize[1] / 2
+	local pad = Decor.trim(
+		world,
+		Vector3.new(0.1, 5, 5),
+		CFrame.new(backX, 0.25, van.z) * CFrame.Angles(0, 0, math.pi / 2),
+		Color3.fromRGB(255, 200, 70),
 		Enum.Material.Neon
 	)
-	zone.Transparency = 0.75
-	zone.CanCollide = false
+	pad.Shape = Enum.PartType.Cylinder
+	pad.Transparency = 0.45
+	local zone = Decor.part(
+		world,
+		Vector3.new(zoneSize[1], zoneSize[2], zoneSize[3]),
+		CFrame.new(backX, 2, van.z),
+		Color3.new(1, 1, 1),
+		nil,
+		{ Name = "VanZone", Transparency = 1, CanCollide = false, CanQuery = false }
+	)
 	zone.Touched:Connect(function(hit)
 		local character = hit.Parent
 		local player = character and Players:GetPlayerFromCharacter(character)
@@ -228,7 +211,7 @@ function City.build()
 		end
 	end)
 
-	-- Spawn on the sidewalk, looking at the van
+	-- Spawn on the sidewalk in front of the hideout, looking at the van
 	local sp = CityConfig.Spawn
 	spawnCFrame = CFrame.lookAt(Vector3.new(sp.x, 3.5, sp.z), Vector3.new(van.x, 3.5, van.z))
 	local spawn = Instance.new("SpawnLocation")
@@ -242,11 +225,11 @@ function City.build()
 	spawn.Duration = 0
 	spawn.Parent = world
 
-	-- Late afternoon light: warm and bright, child friendly
-	Lighting.ClockTime = 16.5
-	Lighting.Brightness = 2.2
-	Lighting.OutdoorAmbient = Color3.fromRGB(150, 140, 150)
-	Lighting.Ambient = Color3.fromRGB(90, 85, 95)
+	-- Fallback light (each client applies its own look: Util/Look)
+	Lighting.ClockTime = 16.2
+	Lighting.Brightness = 2.4
+	Lighting.OutdoorAmbient = Color3.fromRGB(150, 145, 155)
+	Lighting.Ambient = Color3.fromRGB(100, 95, 110)
 end
 
 function City.onVanTouched(callback: (player: Player) -> ())

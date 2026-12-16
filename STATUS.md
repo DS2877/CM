@@ -4,6 +4,8 @@ Senast uppdaterad: 16 dec 2026. Aktuell fas: **M2 – rolig kupp (publicerad 16 
 
 Philip testade M1: spelet fungerar och konceptet är bra, men det behövs mycket mer för att det ska bli kul. Därför M2 nu.
 
+Philip testade M2 och tyckte att utseendet var för dåligt för att testa (rörig skärm, bilen parkerad in i huset). Därför en ny grafisk omgång före gate-testet, se "Nytt utseende" nedan.
+
 Carrot Market är ersatt av City of Thieves (designdokumentet ligger i `DESIGN.md`).
 
 ## Publicering
@@ -68,6 +70,26 @@ Carrot Market är ersatt av City of Thieves (designdokumentet ligger i `DESIGN.m
 6. Gå tillbaka till bilen, tryck **LOAD VAN** och sedan **DRIVE!**. Resultatkortet räknar upp pengarna (minst $120 första gången).
 7. Tryck **AGAIN!**. Nu gäller hela larmet: vänta tills larmet når 5 (eller ⚙️ → Alarm 5) och se polisnedräkningen. Åk innan den tar slut, eller stanna kvar och se polisen ta halva lasten.
 8. Hämta Golden Toilet i Storage i första kuppen och kolla att du åker fast om Gary hinner ikapp när du bär mycket.
+
+## Nytt utseende (efter Philips M2-test)
+
+| Del | Vad som ändrats | Hur det testas |
+|---|---|---|
+| Ljus och himmel | Varje vy har nu ett eget ljus med dis, färgkorrigering och lätt glöd (`Util/Look`). Staden: varm eftermiddag. Kuppen: skymning, blått ute och varma lampor inne. Blackout: månljus som är mörkt men går att se i. | Starta spelet, gör en kupp, välj Blackout med ⚙️ → Night. |
+| Staden | Hela gatan är ombyggd (`Shared/Decor`). Husen har fönster (vissa tända), takkanter och några butiker med markiser och skyltar. Gatan har trottoarkanter, plattor, övergångsställen, gatlampor, träd, bänkar, en brandpost och parkerade bilar. The Hideout har en orange garageport och en upplyst skylt. | Gå runt på gatan. |
+| Bilen i staden | Står parallellparkerad vid trottoaren (inte inne i huset). En lysande ring bakom bakdörrarna startar kuppen om du går dit, och HEIST!-knappen fungerar som förut. | Titta på bilen framför The Hideout. |
+| Ny bil | Bättre form: sluttande vindruta, sidorutor, strålkastare, baklyktor, navkapslar och takräcke. Bakdörrarna kan öppnas och stängas. | Syns i stan och vid butiken. |
+| Ankomsten | När kuppen börjar rullar bilen in längs gatan, bromsar med en gungning, bakdörrarna slår upp och du kliver ut. Kameran står på andra sidan gatan och glider sedan till vanliga vyn. Tar 3 s (`Config/Heist IntroSeconds`). Servern håller dig still och osynlig för vakterna så länge. | Tryck HEIST! |
+| Pantbanken | Grannhus på båda sidor, en gränd vid bakdörren, en parkering vid kontorsfönstret, en låg mur bakom och hus längre bort. Butiken har skyltfönster, en PAWN SHOP-skylt och en lampa över dörren. Golven skiljer sig per rum: rutigt i shop, heltäckningsmatta i kontoret, betong i lagret och stålplåt i valvet. Ytterväggarna är av tegel och innerväggarna har panel och puts, med en mörk kant ovanpå. Möblerna är på riktigt: glasdisk med kassaapparat, hyllor med prylar, lagerställ med lådor, Steves skrivbord med skärm och lampa, och en vägg med bankfack i valvet. Rummen har varma lampor och gröna EXIT-skyltar. | Gör en kupp. |
+| Mindre på skärmen | Rumsnamnen som svävade i luften är borta. HIDE syns bara inom 14 studs, lås och nyckelkort inom 30, och bytets lapp inom 11. Lapparna har storlek i studs, så de krymper när de är långt bort. Vakternas "?", "!" och "z" är mindre och i proportion till vakten. Pizza- och WET FLOOR-lapparna är borta (WET FLOOR är nu en skylt på golvet). | Gå runt i banken. |
+| Kuppens knappar och rutor | Bilvärdet och traven ligger i Roblox-raden högst upp, bredvid Roblox-knapparna (i stan samma plats för Cash och Rep, så de inte hamnar under menyn). Larmet är en smal glasrad. Runda tumknappar nere till höger: stor handlingsknapp, THROW till vänster om den och prylen ovanför. Handlingsknappen syns bara när det finns något att göra. Tipsen står lågt i mitten och kvällens namn är mindre. | Spela en kupp på iPhone. |
+| Kameran | Lite närmare och snedare (höjd 34, bakåt 24, synfält 58°). | Spela. |
+
+**Buggar som hittades och rättades:**
+- En dyrkad dörr lämnade en vägg kvar i dörröppningen, så du kom inte igenom.
+- Vid ytterdörren visade knappen DRIVE! i stället för PICK LOCK, eftersom bilen var nära. Nu vinner den låsta dörren om du står närmare den.
+
+**Beslut:** Bilen vid banken står längs trottoaren med hytten åt höger, och lastplatsen (`Bank.VanBack`) är bakom bakdörrarna. Soptunnan står mot butiksväggen till vänster om dörren.
 
 ## M2 – Rolig kupp
 

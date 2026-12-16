@@ -69,6 +69,7 @@ type Run = {
 	gadgetUsed: boolean,
 	disguiseUntil: number,
 	skateUntil: number,
+	introUntil: number, -- the van is still arriving: you can't move and nobody sees you
 	pizzaLeft: number?,
 	closeCall: boolean,
 	capacity: number,
@@ -175,7 +176,7 @@ local function syncStack(run: Run)
 	run.player:SetAttribute("StackSlots", stackSlots(run))
 	local h = humanoid(run.player)
 	if h then
-		if run.hiding then
+		if run.hiding or run.elapsed < run.introUntil then
 			h.WalkSpeed = 0
 		elseif run.elapsed < run.skateUntil then
 			h.WalkSpeed = HeistConfig.BaseSpeed -- skateboard: full speed whatever you carry
@@ -544,6 +545,11 @@ local function tick(run: Run, dt: number)
 			event(run, { kind = "pizzaOver" })
 		end
 	end
+	-- The arrival is over: you can move
+	if run.introUntil > 0 and run.elapsed >= run.introUntil then
+		run.introUntil = 0
+		syncStack(run)
+	end
 	-- Gadget timers
 	if run.skateUntil > 0 and run.elapsed >= run.skateUntil then
 		run.skateUntil = 0
@@ -579,7 +585,10 @@ local function tick(run: Run, dt: number)
 		end
 	end
 
-	local hidden = run.elapsed < run.immuneUntil or run.hiding ~= nil or disguised(run)
+	local hidden = run.elapsed < run.immuneUntil
+		or run.elapsed < run.introUntil
+		or run.hiding ~= nil
+		or disguised(run)
 	local detect = HeistRules.detectMultiplier(HeistConfig, stackSlots(run)) * (run.night.viewMul or 1)
 	local geo = run.geo
 
@@ -675,7 +684,10 @@ local function begin(run: Run, gadget: unknown?)
 	end
 	run.player:SetAttribute("HeistGadget", run.gadget or "")
 	local start = Bank.Start
-	teleport(run, start.x, start.z, start.x, start.z + 10)
+	run.introUntil = run.elapsed + HeistConfig.IntroSeconds
+	run.alarmClock = -HeistConfig.IntroSeconds -- the alarm clock starts when you can move
+	local front = Bank.Doors[1] -- you step out facing the shop's front door
+	teleport(run, start.x, start.z, front.x, front.z)
 	syncStack(run)
 	run.player:SetAttribute("InHeist", true)
 	local h = humanoid(run.player)
@@ -785,6 +797,7 @@ function Heist.start(player: Player, again: boolean?)
 		gadgetUsed = false,
 		disguiseUntil = 0,
 		skateUntil = 0,
+		introUntil = 0,
 		pizzaLeft = night.pizzaSeconds,
 		closeCall = false,
 		capacity = HeistRules.capacity(HeistConfig, data.Gear.Backpack),

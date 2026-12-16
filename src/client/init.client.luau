@@ -10,6 +10,9 @@ local CityHUD = require(Controllers.CityHUD)
 local HeistController = require(Controllers.HeistController)
 local LootStack = require(Controllers.LootStack)
 local AdminPanel = require(Controllers.AdminPanel)
+local Look = require(script.Util.Look)
+
+Look.apply("City")
 
 -- Stacks and heist events can arrive before our data is loaded.
 LootStack.start()

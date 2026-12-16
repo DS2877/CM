@@ -285,5 +285,5 @@ return {
 	BySize = BySize,
 	DreamOrder = DreamOrder,
 	StackHeightPerSlot = 0.9, -- how tall one carried slot is on your back (studs)
-	ShowTagDistance = 20, -- floor items show their name/value tag this close
+	ShowTagDistance = 11, -- floor items show their name/value tag this close (keeps the screen calm)
 }

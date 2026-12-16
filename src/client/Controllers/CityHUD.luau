@@ -20,33 +20,6 @@ local noticeHolder: Frame? = nil
 local heistButton: TextButton? = nil
 local blocked = false -- the result card is open
 
-local GLASS = Color3.fromRGB(20, 22, 32)
-
-local function pill(parent: Instance, y: number, icon: string, color: Color3): TextLabel
-	local frame = UI.new("Frame", {
-		Position = UDim2.fromOffset(14, y),
-		Size = UDim2.fromOffset(170, 40),
-		BackgroundColor3 = GLASS,
-		BackgroundTransparency = 0.25,
-		Parent = parent,
-	}, { UI.corner(20), UI.stroke(color, 2.5) })
-	UI.label({
-		Position = UDim2.fromOffset(6, 4),
-		Size = UDim2.fromOffset(32, 32),
-		Text = icon,
-		Font = Enum.Font.GothamBold,
-		Parent = frame,
-	})
-	return UI.bigText({
-		Position = UDim2.fromOffset(42, 6),
-		Size = UDim2.new(1, -52, 0, 28),
-		Text = "0",
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = color,
-		Parent = frame,
-	})
-end
-
 function CityHUD.notice(text: string)
 	local holder = noticeHolder
 	if not holder then
@@ -101,15 +74,12 @@ function CityHUD.start()
 		DisplayOrder = 2,
 		Parent = player:WaitForChild("PlayerGui"),
 	})
-	UI.autoScale(gui)
-
-	local cash = pill(gui, 56, "💵", Color3.fromRGB(120, 235, 120))
-	local rep = pill(gui, 102, "⭐", Color3.fromRGB(255, 215, 80))
-	-- during a heist the same spots show the van value and your stack (HeistController)
+	local top = UI.topRow(gui)
+	local cashPill, cash = UI.pill(top, "💵", Color3.fromRGB(130, 240, 130), 150, 1)
+	local repPill, rep = UI.pill(top, "⭐", Color3.fromRGB(255, 215, 90), 130, 2)
+	-- during a heist the same row shows the van value and your stack (HeistController)
 	local function pills()
 		local inHeist = player:GetAttribute("InHeist") == true
-		local cashPill = cash.Parent :: Frame
-		local repPill = rep.Parent :: Frame
 		cashPill.Visible = not inHeist
 		repPill.Visible = not inHeist
 	end
@@ -123,21 +93,23 @@ function CityHUD.start()
 	end
 	player:GetAttributeChangedSignal("Cash"):Connect(function()
 		refresh()
-		UI.bump(cash.Parent :: GuiObject)
+		UI.bump(cashPill)
 	end)
 	player:GetAttributeChangedSignal("Rep"):Connect(refresh)
 	refresh()
 
 	local button, label = Panel.button({
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -24, 1, -150),
-		Size = UDim2.fromOffset(170, 110),
+		Position = UDim2.new(1, -24, 1, -170),
+		Size = UDim2.fromOffset(150, 92),
 		Parent = gui,
 	}, Color3.fromRGB(255, 130, 40), Color3.fromRGB(120, 45, 10), "HEIST!")
-	label.Size = UDim2.new(1, -12, 0, 60)
+	UI.scaleObject(button)
+	label.Position = UDim2.fromOffset(8, 8)
+	label.Size = UDim2.new(1, -16, 0, 48)
 	UI.label({
-		Position = UDim2.new(0, 6, 1, -40),
-		Size = UDim2.new(1, -12, 0, 28),
+		Position = UDim2.new(0, 8, 1, -32),
+		Size = UDim2.new(1, -16, 0, 22),
 		Text = "Rob the Pawn Shop",
 		Font = Enum.Font.FredokaOne,
 		Parent = button,
@@ -165,6 +137,7 @@ function CityHUD.start()
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
+	UI.scaleObject(noticeHolder :: Frame)
 	Remotes.get(Remotes.Names.Notice).OnClientEvent:Connect(function(payload: any)
 		if typeof(payload) == "table" and typeof(payload.text) == "string" then
 			CityHUD.notice(payload.text)

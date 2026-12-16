@@ -1,6 +1,7 @@
 --!strict
 -- Tiny helpers for building UI and effects in code.
 
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -169,6 +170,79 @@ function UI.autoScale(gui: ScreenGui)
 			scale.Scale = UI.screenScale()
 		end)
 	end
+end
+
+-- Shared HUD style: dark glass with a hairline, white text.
+UI.Glass = Color3.fromRGB(18, 20, 30)
+UI.GlassTransparency = 0.3
+
+-- A row in the top bar, right of Roblox's own buttons (falls back to below them). Children are
+-- laid out left to right and scaled with the screen.
+function UI.topRow(parent: Instance): Frame
+	local rowFrame: Frame = UI.new("Frame", {
+		Name = "TopRow",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Size = UDim2.fromOffset(600, 40),
+		BackgroundTransparency = 1,
+		Parent = parent,
+	}, {
+		UI.new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+	UI.scaleObject(rowFrame)
+	local function place()
+		local ok, inset = pcall(function()
+			return (GuiService :: any).TopbarInset :: Rect
+		end)
+		if ok and inset and inset.Height > 20 then
+			rowFrame.Position = UDim2.fromOffset(inset.Min.X + 8, inset.Min.Y + inset.Height / 2)
+		else
+			rowFrame.Position = UDim2.fromOffset(14, 80)
+		end
+	end
+	place()
+	pcall(function()
+		GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(place)
+	end)
+	return rowFrame
+end
+
+-- A rounded glass pill with an icon and a value. Returns (pill, value label).
+function UI.pill(
+	parent: Instance,
+	icon: string,
+	color: Color3,
+	width: number,
+	order: number?
+): (Frame, TextLabel)
+	local f: Frame = UI.new("Frame", {
+		Size = UDim2.fromOffset(width, 40),
+		BackgroundColor3 = UI.Glass,
+		BackgroundTransparency = UI.GlassTransparency,
+		LayoutOrder = order or 0,
+		Parent = parent,
+	}, { UI.corner(20), UI.stroke(Color3.new(1, 1, 1), 1.5, 0.82) })
+	UI.label({
+		Position = UDim2.fromOffset(8, 6),
+		Size = UDim2.fromOffset(28, 28),
+		Text = icon,
+		Font = Enum.Font.GothamBold,
+		Parent = f,
+	})
+	local value = UI.label({
+		Position = UDim2.fromOffset(40, 7),
+		Size = UDim2.new(1, -52, 0, 26),
+		Text = "",
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = color,
+		Parent = f,
+	})
+	UI.textStroke(Color3.fromRGB(10, 10, 15), 1.2).Parent = value
+	return f, value
 end
 
 function UI.rgb(c: { number }): Color3

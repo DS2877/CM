@@ -33,9 +33,9 @@ local City = {
 		SidewalkWidth = 10,
 		BuildingDepth = 26,
 	},
-	VanSpot = { x = 0, z = 4 }, -- your van in the street, back doors towards the hideout
-	Spawn = { x = 0, z = 18 }, -- on the sidewalk in front of the hideout, looking at the van
-	VanZone = { 6, 4, 3 }, -- walk into this box behind the van's back doors to start a heist
+	VanSpot = { x = 0, z = 7.6 }, -- your van, parked at the north curb with the cab towards +x
+	Spawn = { x = 6, z = 17 }, -- on the sidewalk in front of the hideout, looking at the van
+	VanZone = { 5, 4, 6 }, -- walk into this box behind the van's back doors to start a heist
 	WalkSpeed = 16,
 	JumpHeight = 7.2, -- Roblox default, restored after a heist (no jumping during heists)
 }

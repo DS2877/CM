@@ -70,8 +70,13 @@ local Heist = {
 	MaxStudsPerSecond = 45,
 
 	-- Camera during a heist (looks down at you from behind, so vision cones are readable)
-	CameraHeight = 42,
-	CameraBack = 26,
+	CameraHeight = 34,
+	CameraBack = 24,
+	CameraFov = 58,
+
+	-- The van rolls up and you hop out (DESIGN.md: a heist starts within 10 s of the button).
+	-- The server keeps you still and unseen this long after the start.
+	IntroSeconds = 3,
 
 	-- Rate limits (actions per second, burst)
 	Limits = {

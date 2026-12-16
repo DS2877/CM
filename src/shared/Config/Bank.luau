@@ -65,12 +65,16 @@ local Bank = {
 		},
 	} :: { Door },
 
-	-- Where the van parks and where you're thrown out to when caught
-	Van = { x = 22, z = -10 },
-	VanBack = { x = 22, z = -5.5 }, -- the open back doors (LOAD VAN / DRIVE! range is measured from here)
-	Start = { x = 22, z = -3 }, -- you get out of the van here
-	ThrownOut = { x = 31, z = -4 }, -- caught: you land here, in the dumpster outside the front door
-	Dumpster = { x = 33, z = -4 }, -- (visual) the bin you land in
+	-- The street in front (visual): sidewalk from z = 0 out to SidewalkZ, then the road
+	SidewalkZ = -5,
+	RoadWidth = 18,
+	-- Where the van parks (along the curb, cab towards +x, it drives in from -x) and where you're
+	-- thrown out to when caught
+	Van = { x = 27, z = -9 },
+	VanBack = { x = 18, z = -9 }, -- the open back doors (LOAD VAN / DRIVE! range is measured from here)
+	Start = { x = 16, z = -9 }, -- you get out of the van here
+	ThrownOut = { x = 7, z = -6.5 }, -- caught: you land here, in front of the dumpster
+	Dumpster = { x = 7, z = -2.4 }, -- (visual) the bin you land in, against the shop wall
 
 	-- Locked doors (DESIGN.md §2 "Lås"): hits needed to pick them. Doors not listed are open.
 	-- The first heist ever has no locks. The window is never locked.
@@ -158,14 +162,24 @@ local Bank = {
 	FirstHeistDreamKind = "GoldenToilet", -- the first heist: always a Golden Toilet ...
 	FirstHeistDreamRoom = "Storage", -- ... in storage
 
-	-- Decor (purely visual, client only): shelves and counters as simple blocks
+	-- Decor (purely visual, client only). `kind` picks the look.
 	Props = {
-		{ x1 = 16, x2 = 28, z1 = 10, z2 = 13, height = 3.2, color = { 120, 80, 50 } }, -- shop counter
-		{ x1 = 1, x2 = 2, z1 = 2, z2 = 22, height = 5, color = { 140, 100, 60 } }, -- shop shelf left
-		{ x1 = 42, x2 = 43, z1 = 2, z2 = 22, height = 5, color = { 140, 100, 60 } }, -- shop shelf right
-		{ x1 = 56, x2 = 64, z1 = 12, z2 = 16, height = 2.8, color = { 100, 70, 45 } }, -- Steve's desk
-		{ x1 = 1, x2 = 3, z1 = 34, z2 = 54, height = 6, color = { 110, 90, 70 } }, -- storage racks
-		{ x1 = 70, x2 = 71, z1 = 34, z2 = 54, height = 6, color = { 90, 95, 110 } }, -- vault wall of deposit boxes
+		{ kind = "Counter", x1 = 16, x2 = 28, z1 = 10, z2 = 13, height = 3.2, color = { 120, 80, 50 } },
+		{ kind = "Shelf", x1 = 1, x2 = 2, z1 = 2, z2 = 22, height = 5, color = { 140, 100, 60 } },
+		{ kind = "Shelf", x1 = 42, x2 = 43, z1 = 2, z2 = 22, height = 5, color = { 140, 100, 60 } },
+		{ kind = "Desk", x1 = 56, x2 = 64, z1 = 12, z2 = 16, height = 2.8, color = { 100, 70, 45 } },
+		{ kind = "Rack", x1 = 1, x2 = 3, z1 = 34, z2 = 54, height = 6, color = { 110, 115, 125 } },
+		{ kind = "Boxes", x1 = 70, x2 = 71, z1 = 34, z2 = 54, height = 6, color = { 185, 160, 90 } },
+	} :: {
+		{
+			kind: string,
+			x1: number,
+			x2: number,
+			z1: number,
+			z2: number,
+			height: number,
+			color: { number },
+		}
 	},
 }
 

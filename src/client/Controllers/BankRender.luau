@@ -1,6 +1,7 @@
 --!strict
 -- Builds the pawn shop locally from Config/Bank (DESIGN.md §7: the server only has it as data).
--- Simple blocks: floors per room, low walls with door gaps, shelves, the street and the van.
+-- Blocks only: the street around it (Shared/Decor), tiled floors, brick and plaster walls,
+-- furniture, room lights and the van.
 -- M2: locked doors (they collide until opened), the keycard on Steve's desk, hiding spots, the
 -- dumpster you land in, pizza on the counter, a waxed hallway and police lights.
 
@@ -13,6 +14,7 @@ local BankGeo = require(Shared.BankGeo)
 local VanModel = require(Shared.VanModel)
 local Format = require(Shared.Format)
 
+local Decor = require(Shared.Decor)
 local ItemModel = require(script.Parent.Parent.Util.ItemModel)
 
 local BankRender = {}
@@ -49,25 +51,6 @@ local function rgb(c: { number }): Color3
 	return Color3.fromRGB(c[1], c[2], c[3])
 end
 
-local function part(
-	parent: Instance,
-	size: Vector3,
-	cf: CFrame,
-	color: Color3,
-	material: Enum.Material?
-): Part
-	local p = Instance.new("Part")
-	p.Anchored = true
-	p.Size = size
-	p.CFrame = cf
-	p.Color = color
-	p.Material = material or Enum.Material.SmoothPlastic
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Parent = parent
-	return p
-end
-
 local baseGeo = BankGeo.new(Bank)
 
 local function closedList(locks: { [string]: number }): { string }
@@ -78,11 +61,19 @@ local function closedList(locks: { [string]: number }): { string }
 	return out
 end
 
-local function tag(parent: BasePart, text: string, offsetY: number, color: Color3, size: Vector2): TextLabel
+-- A small world tag that only shows up close (sized in studs, so it shrinks with distance).
+local function tag(
+	parent: BasePart,
+	text: string,
+	offsetY: number,
+	color: Color3,
+	studs: Vector2,
+	maxDistance: number?
+): TextLabel
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(size.X, size.Y)
+	gui.Size = UDim2.fromScale(studs.X, studs.Y)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, offsetY, 0)
-	gui.MaxDistance = 90
+	gui.MaxDistance = maxDistance or 24
 	gui.LightInfluence = 0
 	gui.Parent = parent
 	local label = Instance.new("TextLabel")
@@ -90,14 +81,31 @@ local function tag(parent: BasePart, text: string, offsetY: number, color: Color
 	label.Size = UDim2.fromScale(1, 1)
 	label.Text = text
 	label.TextScaled = true
-	label.Font = Enum.Font.LuckiestGuy
+	label.Font = Enum.Font.FredokaOne
 	label.TextColor3 = color
 	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 2.5
+	stroke.Thickness = 2
 	stroke.Color = Color3.fromRGB(20, 15, 20)
 	stroke.Parent = label
 	label.Parent = gui
 	return label
+end
+
+type FloorLook = { material: Enum.Material, a: Color3, b: Color3? }
+local FLOORS: { [string]: FloorLook } = {
+	Shop = {
+		material = Enum.Material.Marble,
+		a = Color3.fromRGB(236, 226, 205),
+		b = Color3.fromRGB(70, 135, 125),
+	},
+	Office = { material = Enum.Material.Fabric, a = Color3.fromRGB(95, 120, 160) },
+	Hallway = { material = Enum.Material.SmoothPlastic, a = Color3.fromRGB(196, 190, 178) },
+	Storage = { material = Enum.Material.Concrete, a = Color3.fromRGB(150, 150, 146) },
+	Vault = { material = Enum.Material.DiamondPlate, a = Color3.fromRGB(128, 134, 146) },
+}
+
+local function isOuter(w: any): boolean
+	return w.x1 <= 0.6 or w.z1 <= 0.6 or w.x2 >= Bank.Width - 0.6 or w.z2 >= Bank.Depth - 0.6
 end
 
 function BankRender.build(origin: Vector3, opts: Options): Built
@@ -106,106 +114,437 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 	local function at(x: number, y: number, z: number): CFrame
 		return CFrame.new(origin + Vector3.new(x, y, z))
 	end
+	local function part(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?): Part
+		return Decor.part(model, size, cf, color, material)
+	end
+	local function trim(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?): Part
+		return Decor.trim(model, size, cf, color, material)
+	end
 	local geo = BankGeo.withClosedDoors(baseGeo, closedList(opts.locks))
+	local dark = opts.dark
+	local rng = Random.new(11)
+	local W, D, H = Bank.Width, Bank.Depth, Bank.WallHeight
 
-	-- Street in front: road, sidewalk and a strip of grass around
-	part(
+	-- The neighbourhood -------------------------------------------------
+	part(Vector3.new(420, 0.1, 360), at(36, -0.05, 40), Color3.fromRGB(88, 120, 80), Enum.Material.Grass)
+	local roadZ = Bank.SidewalkZ - Bank.RoadWidth / 2
+	Decor.road(
 		model,
-		Vector3.new(130, 0.2, 18),
-		at(36, 0.1, -12),
-		Color3.fromRGB(60, 62, 70),
+		origin.X - 110,
+		origin.X + 180,
+		origin.Z + roadZ,
+		Bank.RoadWidth,
+		-Bank.SidewalkZ,
+		origin.Y
+	)
+	-- the alley on the left (back door) and the side lot on the right (office window)
+	part(
+		Vector3.new(12, 0.2, D + 8),
+		at(-6, 0.1, D / 2 + 2),
+		Color3.fromRGB(70, 72, 78),
 		Enum.Material.Asphalt
 	)
 	part(
-		model,
-		Vector3.new(130, 0.4, 3),
-		at(36, 0.2, -1.5),
-		Color3.fromRGB(200, 190, 175),
-		Enum.Material.Concrete
+		Vector3.new(14, 0.2, D + 8),
+		at(W + 7, 0.1, D / 2 + 2),
+		Color3.fromRGB(70, 72, 78),
+		Enum.Material.Asphalt
 	)
-	part(
+	for i = 0, 3 do
+		trim(Vector3.new(0.3, 0.05, 5), at(W + 4 + 0, 0.22, 18 + i * 9), Color3.fromRGB(235, 235, 230))
+	end
+	-- a low brick wall behind the bank
+	part(Vector3.new(W + 40, 4, 1), at(36, 2, D + 5), Color3.fromRGB(150, 85, 70), Enum.Material.Brick)
+	local buildingColors = {
+		Color3.fromRGB(120, 135, 165),
+		Color3.fromRGB(175, 120, 95),
+		Color3.fromRGB(150, 130, 170),
+		Color3.fromRGB(110, 145, 125),
+	}
+	local function house(
+		x: number,
+		z: number,
+		width: number,
+		height: number,
+		facing: Vector3,
+		i: number,
+		shop: { name: string, color: Color3 }?
+	)
+		local pos = origin + Vector3.new(x, 0, z)
+		Decor.building(model, CFrame.lookAt(pos, pos + facing), width, height, 26, {
+			color = buildingColors[(i - 1) % #buildingColors + 1],
+			lit = if dark then 0.08 else 0.45,
+			shop = shop,
+			rng = rng,
+		})
+	end
+	local south = Vector3.new(0, 0, -1)
+	house(-30, 0, 32, 23, south, 1, { name = "LAUNDROMAT", color = Color3.fromRGB(80, 170, 220) })
+	house(-66, 0, 36, 30, south, 2)
+	house(102, 0, 32, 16, south, 3, { name = "DINER", color = Color3.fromRGB(230, 80, 80) })
+	house(136, 0, 30, 30, south, 4)
+	for i, x in { -40, -6, 28, 62, 96, 128 } do
+		house(
+			x,
+			roadZ - Bank.RoadWidth / 2 + Bank.SidewalkZ,
+			32,
+			16 + (i % 3) * 7,
+			Vector3.new(0, 0, 1),
+			i + 1
+		)
+	end
+	for i, x in { 6, 40, 74 } do
+		house(x, D + 34, 32, 22 + (i % 2) * 8, south, i + 2)
+	end
+	-- lamps on the curb, a tree, a hydrant, a parked car
+	local lampY = 0.6
+	local lamps = {}
+	for _, x in { -14, 54, 90 } do
+		table.insert(
+			lamps,
+			Decor.lamp(
+				model,
+				CFrame.lookAt(
+					origin + Vector3.new(x, lampY, Bank.SidewalkZ + 0.9),
+					origin + Vector3.new(x, lampY, -50)
+				),
+				if dark then 0 else 1.6
+			)
+		)
+	end
+	Decor.tree(model, origin + Vector3.new(48, 0.6, -2.6), 0.9, rng)
+	Decor.hydrant(model, origin + Vector3.new(-3, 0.6, -3.2))
+	Decor.car(
 		model,
-		Vector3.new(140, 0.1, 130),
-		at(36, -0.05, 25),
-		Color3.fromRGB(85, 130, 75),
-		Enum.Material.Grass
+		CFrame.lookAt(origin + Vector3.new(64, 0.2, roadZ + 4.5), origin + Vector3.new(65, 0.2, roadZ + 4.5)),
+		Color3.fromRGB(90, 150, 220)
+	)
+	Decor.car(
+		model,
+		CFrame.lookAt(
+			origin + Vector3.new(-30, 0.2, roadZ - 4.5),
+			origin + Vector3.new(-31, 0.2, roadZ - 4.5)
+		),
+		Color3.fromRGB(235, 205, 90)
 	)
 
-	-- Floors, one color per room, with a floating room name
+	-- Floors ------------------------------------------------------------
 	for _, room in Bank.Rooms do
 		local w, d = room.x2 - room.x1, room.z2 - room.z1
-		local floor = part(
-			model,
-			Vector3.new(w, 0.3, d),
-			at(room.x1 + w / 2, 0.15, room.z1 + d / 2),
-			rgb(room.color),
-			if room.id == opts.waxRoom then Enum.Material.Glass else Enum.Material.WoodPlanks
-		)
-		floor.CanCollide = true
-		if room.id == opts.waxRoom then
-			floor.Reflectance = 0.35
-			floor.Color = rgb(room.color):Lerp(Color3.fromRGB(200, 230, 255), 0.35)
-			local sign = part(
-				model,
-				Vector3.new(1.2, 2.4, 0.3),
-				at(room.x1 + 12, 1.2, room.z1 + 1.2),
-				Color3.fromRGB(255, 220, 40)
-			)
-			sign.CanCollide = false
-			tag(sign, "⚠️ WET FLOOR", 2.6, Color3.fromRGB(255, 225, 60), Vector2.new(120, 30))
+		local f: FloorLook = FLOORS[room.id]
+			or { material = Enum.Material.WoodPlanks, a = rgb(room.color), b = nil }
+		local floor =
+			part(Vector3.new(w, 0.3, d), at(room.x1 + w / 2, 0.15, room.z1 + d / 2), f.a, f.material)
+		local b = f.b
+		if b then
+			-- checkerboard tiles on top
+			local tile = 4
+			for tx = 0, math.floor(w / tile) - 1 do
+				for tz = 0, math.floor(d / tile) - 1 do
+					if (tx + tz) % 2 == 0 then
+						trim(
+							Vector3.new(tile, 0.04, tile),
+							at(room.x1 + tile * (tx + 0.5), 0.31, room.z1 + tile * (tz + 0.5)),
+							b,
+							f.material
+						)
+					end
+				end
+			end
 		end
-		local tag = Instance.new("BillboardGui")
-		tag.Size = UDim2.fromOffset(160, 36)
-		tag.StudsOffsetWorldSpace = Vector3.new(0, 9, 0)
-		tag.MaxDistance = 140
-		tag.LightInfluence = 0
-		tag.Parent = floor
-		local label = Instance.new("TextLabel")
-		label.BackgroundTransparency = 1
-		label.Size = UDim2.fromScale(1, 1)
-		label.Text = room.label
-		label.TextScaled = true
-		label.Font = Enum.Font.LuckiestGuy
-		label.TextColor3 = Color3.new(1, 1, 1)
-		label.TextTransparency = 0.35
-		label.Parent = tag
+		if room.id == "Hallway" then
+			for _, z in { room.z1 + 1.2, room.z2 - 1.2 } do
+				trim(
+					Vector3.new(w - 2, 0.04, 0.4),
+					at(room.x1 + w / 2, 0.31, z),
+					Color3.fromRGB(150, 140, 125)
+				)
+			end
+		elseif room.id == "Storage" then
+			trim(Vector3.new(0.5, 0.04, d - 4), at(5, 0.31, room.z1 + d / 2), Color3.fromRGB(240, 200, 50))
+		elseif room.id == "Office" then
+			trim(
+				Vector3.new(10, 0.04, 6),
+				at(60, 0.31, 20.5),
+				Color3.fromRGB(170, 70, 60),
+				Enum.Material.Fabric
+			)
+		end
+		if room.id == opts.waxRoom then
+			floor.Material = Enum.Material.SmoothPlastic
+			floor.Reflectance = 0.3
+			floor.Color = f.a:Lerp(Color3.fromRGB(200, 230, 255), 0.35)
+			-- a yellow A-frame sign
+			local sx, sz = room.x1 + 12, room.z1 + 1.6
+			for k = -1, 1, 2 do
+				local panel = trim(
+					Vector3.new(1.6, 2.6, 0.12),
+					at(sx, 1.4, sz) * CFrame.Angles(math.rad(14 * k), 0, 0) * CFrame.new(0, 0, 0.35 * k),
+					Color3.fromRGB(255, 210, 40)
+				)
+				if k < 0 then
+					Decor.sign(
+						panel,
+						Enum.NormalId.Front,
+						"WET\nFLOOR",
+						Color3.fromRGB(30, 30, 30),
+						Enum.Font.FredokaOne
+					)
+				end
+			end
+		end
+		-- room light: warm lamps inside (off in the Blackout; the vault is cold white)
+		if not dark then
+			local holder = trim(
+				Vector3.new(0.2, 0.2, 0.2),
+				at(room.x1 + w / 2, H - 1, room.z1 + d / 2),
+				Color3.new(1, 1, 1)
+			)
+			holder.Transparency = 1
+			local light = Instance.new("PointLight")
+			light.Range = math.max(w, d) * 0.75 + 6
+			light.Brightness = 0.9
+			light.Shadows = false
+			light.Color = if room.id == "Vault"
+				then Color3.fromRGB(200, 220, 255)
+				else Color3.fromRGB(255, 215, 160)
+			light.Parent = holder
+		end
 	end
 
-	-- Walls (same rectangles the server uses for sight lines)
-	local wallColor = Color3.fromRGB(225, 215, 195)
-	for _, w in geo.walls do
+	-- Walls (the same rectangles the server uses for sight lines; closed doors are drawn apart)
+	local brick = Color3.fromRGB(160, 82, 64)
+	local plaster = Color3.fromRGB(238, 228, 208)
+	local wainscot = Color3.fromRGB(118, 86, 64)
+	local cap = Color3.fromRGB(60, 52, 50)
+	for _, w in baseGeo.walls do
 		local sx, sz = w.x2 - w.x1, w.z2 - w.z1
-		part(
-			model,
-			Vector3.new(sx, Bank.WallHeight, sz),
-			at(w.x1 + sx / 2, Bank.WallHeight / 2, w.z1 + sz / 2),
-			wallColor,
-			Enum.Material.Plaster
-		)
+		local cx, cz = w.x1 + sx / 2, w.z1 + sz / 2
+		if isOuter(w) then
+			part(Vector3.new(sx, H, sz), at(cx, H / 2, cz), brick, Enum.Material.Brick)
+		else
+			part(Vector3.new(sx, 2.6, sz), at(cx, 1.3, cz), wainscot, Enum.Material.Wood)
+			part(
+				Vector3.new(sx, H - 2.6, sz),
+				at(cx, 2.6 + (H - 2.6) / 2, cz),
+				plaster,
+				Enum.Material.Plaster
+			)
+		end
+		trim(Vector3.new(sx + 0.3, 0.35, sz + 0.3), at(cx, H + 0.17, cz), cap, Enum.Material.Concrete)
 	end
-	-- Door frames (a beam over each gap) and the office window frame
+	-- Door frames (a beam over each gap)
 	for _, door in Bank.Doors do
 		local along = if door.axis == "x"
-			then Vector3.new(door.width + 1, 1, 1.4)
-			else Vector3.new(1.4, 1, door.width + 1)
-		local color = if door.kind == "Window"
-			then Color3.fromRGB(150, 200, 230)
-			else Color3.fromRGB(110, 75, 50)
-		part(model, along, at(door.x, Bank.WallHeight - 0.5, door.z), color, Enum.Material.Wood)
+			then Vector3.new(door.width + 1, 1, 1.3)
+			else Vector3.new(1.3, 1, door.width + 1)
+		trim(along, at(door.x, H - 0.5, door.z), Color3.fromRGB(90, 62, 45), Enum.Material.Wood)
+		if door.kind == "Window" then
+			trim(
+				Vector3.new(1.4, 1.6, door.width + 0.6),
+				at(door.x, 0.8, door.z),
+				Color3.fromRGB(235, 230, 220)
+			)
+		end
 	end
 
-	-- Shelves, counter, desk
+	-- The shop front: display windows, the sign and a little lamp over the door
+	for _, x in { 9, 35 } do
+		trim(Vector3.new(11, 4.6, 0.2), at(x, 3.8, -0.62), Color3.fromRGB(235, 225, 200))
+		trim(
+			Vector3.new(10, 4, 0.2),
+			at(x, 3.8, -0.75),
+			if dark then Color3.fromRGB(40, 50, 70) else Color3.fromRGB(255, 215, 150),
+			if dark then Enum.Material.Glass else Enum.Material.Neon
+		).Transparency =
+			0.35
+	end
+	for _, x in { 52, 64 } do
+		trim(Vector3.new(6, 3.6, 0.2), at(x, 4.4, -0.62), Color3.fromRGB(235, 225, 200))
+		trim(Vector3.new(5.2, 3, 0.2), at(x, 4.4, -0.75), Color3.fromRGB(70, 95, 125), Enum.Material.Glass)
+	end
+	local board = trim(
+		Vector3.new(14, 1.7, 0.4),
+		at(22, H - 0.2, -0.85),
+		Color3.fromRGB(35, 95, 80),
+		Enum.Material.Wood
+	)
+	Decor.sign(board, Enum.NormalId.Front, "PAWN SHOP", Color3.fromRGB(255, 225, 120), Enum.Font.LuckiestGuy)
+	local doorLamp =
+		trim(Vector3.new(1, 0.5, 1), at(22, H - 1.6, -1.2), Color3.fromRGB(255, 225, 170), Enum.Material.Neon)
+	if not dark then
+		local l = Instance.new("PointLight")
+		l.Range = 14
+		l.Brightness = 1.2
+		l.Color = Color3.fromRGB(255, 210, 150)
+		l.Parent = doorLamp
+	end
+	-- green EXIT signs glow by the doors (the only light in the Blackout)
+	for _, e in { { 22, 0.9 }, { 0.9, 44 } } do
+		local exit = trim(
+			Vector3.new(1.8, 0.7, 0.3),
+			at(e[1], H - 1.4, e[2]),
+			Color3.fromRGB(60, 230, 110),
+			Enum.Material.Neon
+		)
+		if e[1] < 2 then
+			exit.CFrame = exit.CFrame * CFrame.Angles(0, math.pi / 2, 0)
+		end
+		local l = Instance.new("PointLight")
+		l.Range = 10
+		l.Brightness = if dark then 1.2 else 0.3
+		l.Color = Color3.fromRGB(80, 255, 130)
+		l.Parent = exit
+	end
+
+	-- Furniture: an invisible box collides, the looks don't --------------
 	for _, prop in Bank.Props do
 		local w, d = prop.x2 - prop.x1, prop.z2 - prop.z1
-		local p = part(
-			model,
-			Vector3.new(w, prop.height, d),
-			at(prop.x1 + w / 2, prop.height / 2, prop.z1 + d / 2),
-			rgb(prop.color),
-			Enum.Material.Wood
-		)
-		p.CanCollide = true
+		local cx, cz = prop.x1 + w / 2, prop.z1 + d / 2
+		local box = part(Vector3.new(w, prop.height, d), at(cx, prop.height / 2, cz), rgb(prop.color))
+		box.Transparency = 1
+		local wood = rgb(prop.color)
+		local long = if w >= d then "x" else "z"
+		local len = math.max(w, d)
+		local function along(a: number, y: number, b: number): CFrame
+			-- a = position along the long side (-len/2..len/2), b = across
+			return if long == "x" then at(cx + a, y, cz + b) else at(cx + b, y, cz + a)
+		end
+		local function sized(l: number, h: number, t: number): Vector3
+			return if long == "x" then Vector3.new(l, h, t) else Vector3.new(t, h, l)
+		end
+		local across = math.min(w, d)
+		if prop.kind == "Counter" then
+			trim(
+				sized(len - 0.4, prop.height - 0.4, across - 0.4),
+				along(0, (prop.height - 0.4) / 2, 0),
+				wood:Lerp(Color3.new(0, 0, 0), 0.25),
+				Enum.Material.Wood
+			)
+			trim(
+				sized(len, 0.35, across),
+				along(0, prop.height - 0.2, 0),
+				Color3.fromRGB(170, 215, 225),
+				Enum.Material.Glass
+			).Transparency =
+				0.3
+			trim(
+				sized(len + 0.2, 0.2, across + 0.2),
+				along(0, prop.height - 0.45, 0),
+				wood,
+				Enum.Material.Wood
+			)
+			-- cash register
+			trim(
+				Vector3.new(1.6, 1, 1.2),
+				along(len / 2 - 1.4, prop.height + 0.5, 0),
+				Color3.fromRGB(60, 62, 70),
+				Enum.Material.Metal
+			)
+			trim(
+				Vector3.new(1.2, 0.5, 0.15),
+				along(len / 2 - 1.4, prop.height + 1.1, -0.4),
+				Color3.fromRGB(110, 255, 150),
+				Enum.Material.Neon
+			)
+		elseif prop.kind == "Shelf" or prop.kind == "Rack" then
+			local metal = prop.kind == "Rack"
+			local mat = if metal then Enum.Material.Metal else Enum.Material.Wood
+			local post = if metal then Color3.fromRGB(70, 75, 85) else wood:Lerp(Color3.new(0, 0, 0), 0.3)
+			local n = math.floor(len / 5)
+			for k = 0, n do
+				trim(
+					sized(0.3, prop.height, across),
+					along(-len / 2 + 0.15 + (len - 0.3) * k / n, prop.height / 2, 0),
+					post,
+					mat
+				)
+			end
+			local tiers = 3
+			for t = 1, tiers do
+				local y = prop.height * (t - 0.6) / tiers
+				trim(sized(len, 0.2, across), along(0, y, 0), wood, mat)
+				-- things on the shelf
+				local a = -len / 2 + 0.8
+				while a < len / 2 - 0.8 do
+					local sz = rng:NextNumber(0.5, 1) * (if metal then 1.5 else 0.8)
+					if rng:NextNumber() < 0.75 then
+						trim(
+							Vector3.new(math.min(sz, across - 0.1), sz, math.min(sz, across - 0.1)),
+							along(a, y + 0.1 + sz / 2, 0),
+							if metal
+								then Color3.fromRGB(200, 160, 100)
+									:Lerp(Color3.fromRGB(170, 130, 80), rng:NextNumber())
+								else Color3.fromHSV(rng:NextNumber(), 0.55, 0.9),
+							if metal then Enum.Material.Cardboard else Enum.Material.SmoothPlastic
+						)
+					end
+					a += sz + 0.4
+				end
+			end
+		elseif prop.kind == "Desk" then
+			trim(Vector3.new(w, 0.3, d), at(cx, prop.height - 0.15, cz), wood, Enum.Material.Wood)
+			for _, o in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+				trim(
+					Vector3.new(0.4, prop.height - 0.3, 0.4),
+					at(cx + o[1] * (w / 2 - 0.4), (prop.height - 0.3) / 2, cz + o[2] * (d / 2 - 0.4)),
+					wood:Lerp(Color3.new(0, 0, 0), 0.3),
+					Enum.Material.Wood
+				)
+			end
+			-- monitor facing Steve's chair (+z) and a desk lamp
+			trim(
+				Vector3.new(3, 2, 0.3),
+				at(cx - 1.5, prop.height + 1.3, prop.z1 + 0.8),
+				Color3.fromRGB(40, 42, 50)
+			)
+			trim(
+				Vector3.new(2.6, 1.6, 0.1),
+				at(cx - 1.5, prop.height + 1.3, prop.z1 + 0.98),
+				Color3.fromRGB(90, 170, 255),
+				Enum.Material.Neon
+			)
+			local lampHead = trim(
+				Vector3.new(0.8, 0.5, 0.8),
+				at(prop.x2 - 0.8, prop.height + 1.4, prop.z1 + 0.8),
+				Color3.fromRGB(230, 90, 60)
+			)
+			trim(
+				Vector3.new(0.2, 1.2, 0.2),
+				at(prop.x2 - 0.8, prop.height + 0.6, prop.z1 + 0.8),
+				Color3.fromRGB(60, 60, 65)
+			)
+			local l = Instance.new("PointLight")
+			l.Range = 9
+			l.Brightness = 1
+			l.Color = Color3.fromRGB(255, 210, 150)
+			l.Parent = lampHead
+		elseif prop.kind == "Boxes" then
+			-- the wall of deposit boxes
+			trim(
+				Vector3.new(w, prop.height, d),
+				at(cx, prop.height / 2, cz),
+				Color3.fromRGB(95, 100, 112),
+				Enum.Material.Metal
+			)
+			local rows, cols = 4, math.floor(len / 2)
+			for r = 1, rows do
+				for k = 1, cols do
+					trim(
+						Vector3.new(0.15, prop.height / rows - 0.3, len / cols - 0.3),
+						at(prop.x1 - 0.05, prop.height * (r - 0.5) / rows, prop.z1 + len * (k - 0.5) / cols),
+						wood,
+						Enum.Material.Metal
+					)
+				end
+			end
+		else
+			box.Transparency = 0
+		end
 	end
+	-- a plant in the office corner and a rug in the shop
+	Decor.tree(model, origin + Vector3.new(70, 0.1, 2), 0.35, rng)
+	trim(Vector3.new(14, 0.05, 4), at(22, 0.33, 4.5), Color3.fromRGB(170, 60, 60), Enum.Material.Fabric)
 
 	-- Locked doors: a slab in the gap that you bump into until it's picked open
 	local doors: { [string]: Model } = {}
@@ -216,34 +555,59 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 			d.Name = "Door_" .. door.id
 			local vault = door.id == Bank.VaultDoor
 			local size = if door.axis == "x"
-				then Vector3.new(door.width, Bank.WallHeight - 1, 0.8)
-				else Vector3.new(0.8, Bank.WallHeight - 1, door.width)
-			local slab = part(
+				then Vector3.new(door.width, H - 1, if vault then 1.2 else 0.6)
+				else Vector3.new(if vault then 1.2 else 0.6, H - 1, door.width)
+			local slab = Decor.part(
 				d,
 				size,
-				at(door.x, (Bank.WallHeight - 1) / 2, door.z),
-				if vault then Color3.fromRGB(150, 155, 170) else Color3.fromRGB(130, 85, 50),
+				at(door.x, (H - 1) / 2, door.z),
+				if vault then Color3.fromRGB(160, 165, 178) else Color3.fromRGB(130, 85, 50),
 				if vault then Enum.Material.DiamondPlate else Enum.Material.Wood
 			)
 			slab.Name = "Slab"
 			slab.CanCollide = true
+			local turn = CFrame.Angles(0, if door.axis == "x" then math.pi / 2 else 0, 0)
 			if vault then
-				local wheel = part(
+				local wheel = Decor.trim(
 					d,
-					Vector3.new(0.4, 3, 3),
-					at(door.x, 3.5, door.z) * CFrame.Angles(0, if door.axis == "x" then math.pi / 2 else 0, 0),
-					Color3.fromRGB(230, 190, 60),
+					Vector3.new(1.6, 3.4, 3.4),
+					at(door.x, 3.6, door.z) * turn,
+					Color3.fromRGB(235, 195, 70),
 					Enum.Material.Metal
 				)
 				wheel.Shape = Enum.PartType.Cylinder
-				wheel.CanCollide = false
+				for k = 0, 2 do
+					Decor.trim(
+						d,
+						Vector3.new(1.7, 3.6, 0.3),
+						at(door.x, 3.6, door.z) * turn * CFrame.Angles(k * math.pi / 3, 0, 0),
+						Color3.fromRGB(200, 160, 50),
+						Enum.Material.Metal
+					)
+				end
+			else
+				-- panels and a brass handle on both sides
+				for _, side in { -1, 1 } do
+					local off = if door.axis == "x"
+						then Vector3.new(1.6, 0, side * 0.35)
+						else Vector3.new(side * 0.35, 0, 1.6)
+					local knob = Decor.trim(
+						d,
+						Vector3.new(0.4, 0.4, 0.4),
+						CFrame.new(origin + Vector3.new(door.x, 3.4, door.z) + off),
+						Color3.fromRGB(230, 190, 70),
+						Enum.Material.Metal
+					)
+					knob.Shape = Enum.PartType.Ball
+				end
 			end
 			tag(
 				slab,
 				string.format("🔒 %d", hits),
-				Bank.WallHeight / 2 + 1,
-				Color3.fromRGB(255, 220, 90),
-				Vector2.new(70, 34)
+				H / 2 + 0.8,
+				Color3.fromRGB(255, 225, 110),
+				Vector2.new(3.2, 1.6),
+				30
 			)
 			d.PrimaryPart = slab
 			d.Parent = model
@@ -256,7 +620,7 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 	if opts.keycard then
 		local k = Instance.new("Model")
 		k.Name = "Keycard"
-		local card = part(
+		local card = Decor.part(
 			k,
 			Vector3.new(1.2, 0.15, 0.8),
 			at(Bank.Keycard.x, 2.95, Bank.Keycard.z),
@@ -268,7 +632,7 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 		light.Range = 6
 		light.Color = card.Color
 		light.Parent = card
-		tag(card, "🔑 KEYCARD", 2.2, Color3.fromRGB(140, 235, 255), Vector2.new(120, 30))
+		tag(card, "🔑", 1.8, Color3.fromRGB(140, 235, 255), Vector2.new(1.6, 1.6), 30)
 		k.PrimaryPart = card
 		k.Parent = model
 		keycard = k
@@ -282,43 +646,72 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 		local base = at(h.x, 0, h.z) * CFrame.Angles(0, h.yaw, 0)
 		local main: Part
 		if h.kind == "Locker" then
-			main =
-				part(m, Vector3.new(3, 6.5, 2.4), base * CFrame.new(0, 3.25, 0), Color3.fromRGB(90, 120, 150))
-			main.Material = Enum.Material.Metal
+			main = Decor.part(
+				m,
+				Vector3.new(3, 6.5, 2.4),
+				base * CFrame.new(0, 3.25, 0),
+				Color3.fromRGB(85, 125, 160),
+				Enum.Material.Metal
+			)
 			for j = 0, 2 do
-				part(
+				Decor.trim(
 					m,
 					Vector3.new(2, 0.15, 0.1),
 					base * CFrame.new(0, 5.4 - j * 0.35, 1.25),
 					Color3.fromRGB(40, 50, 60)
-				).CanCollide =
-					false
+				)
 			end
-		elseif h.kind == "Plant" then
-			main = part(m, Vector3.new(2.2, 2, 2.2), base * CFrame.new(0, 1, 0), Color3.fromRGB(190, 90, 50))
-			local leaves = part(
+			Decor.trim(
 				m,
-				Vector3.new(4.5, 4.5, 4.5),
-				base * CFrame.new(0, 4, 0),
-				Color3.fromRGB(70, 160, 70),
-				Enum.Material.Grass
+				Vector3.new(0.2, 1, 0.2),
+				base * CFrame.new(1, 3.4, 1.25),
+				Color3.fromRGB(220, 220, 225),
+				Enum.Material.Metal
 			)
-			leaves.Shape = Enum.PartType.Ball
-			leaves.CanCollide = false
+		elseif h.kind == "Plant" then
+			main = Decor.part(
+				m,
+				Vector3.new(2.4, 2, 2.4),
+				base * CFrame.new(0, 1, 0),
+				Color3.fromRGB(200, 100, 60),
+				Enum.Material.SmoothPlastic
+			)
+			for j, o in { Vector3.new(0, 4, 0), Vector3.new(0.9, 3.2, 0.5), Vector3.new(-0.8, 3.4, -0.6) } do
+				local leaf = Decor.trim(
+					m,
+					Vector3.one * (if j == 1 then 4.4 else 3),
+					base * CFrame.new(o),
+					Color3.fromRGB(70 + j * 12, 160, 70),
+					Enum.Material.Grass
+				)
+				leaf.Shape = Enum.PartType.Ball
+			end
 		else
-			main = part(
+			main = Decor.part(
 				m,
 				Vector3.new(3.4, 3.4, 3.4),
 				base * CFrame.new(0, 1.7, 0),
-				Color3.fromRGB(200, 160, 100)
+				Color3.fromRGB(205, 165, 105),
+				Enum.Material.Cardboard
 			)
-			main.Material = Enum.Material.Cardboard
-			part(m, Vector3.new(3.5, 0.2, 0.6), base * CFrame.new(0, 3.45, 0), Color3.fromRGB(170, 130, 80)).CanCollide =
-				false
+			Decor.trim(
+				m,
+				Vector3.new(3.5, 0.2, 0.6),
+				base * CFrame.new(0, 3.45, 0),
+				Color3.fromRGB(175, 135, 85)
+			)
+			Decor.trim(
+				m,
+				Vector3.new(2.6, 2.6, 2.6),
+				base * CFrame.new(0.6, 1.3, 2.6) * CFrame.Angles(0, 0.3, 0),
+				Color3.fromRGB(195, 155, 95),
+				Enum.Material.Cardboard
+			)
 		end
 		main.Name = "Main"
 		main.CanCollide = false
-		tag(main, "HIDE", 4.6, Color3.fromRGB(190, 255, 190), Vector2.new(60, 24)).TextTransparency = 0.25
+		tag(main, "HIDE", 4.4, Color3.fromRGB(200, 255, 200), Vector2.new(2.6, 1.1), 14).TextTransparency =
+			0.2
 		m.PrimaryPart = main
 		m.Parent = model
 		hideSpots[i] = m
@@ -327,24 +720,32 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 	-- The dumpster you land in when you're caught
 	local dumpster = Instance.new("Model")
 	dumpster.Name = "Dumpster"
-	local bin = part(
+	local bin = Decor.part(
 		dumpster,
 		Vector3.new(5, 3.6, 3.4),
-		at(Bank.Dumpster.x, 1.8, Bank.Dumpster.z),
-		Color3.fromRGB(60, 130, 80),
+		at(Bank.Dumpster.x, 2.1, Bank.Dumpster.z),
+		Color3.fromRGB(55, 125, 80),
 		Enum.Material.Metal
 	)
 	bin.Name = "Bin"
 	bin.CanCollide = false
-	local lid = part(
+	local lid = Decor.trim(
 		dumpster,
 		Vector3.new(5.2, 0.4, 3.6),
-		at(Bank.Dumpster.x, 3.8, Bank.Dumpster.z),
-		Color3.fromRGB(40, 90, 55),
+		at(Bank.Dumpster.x, 4.1, Bank.Dumpster.z),
+		Color3.fromRGB(35, 85, 55),
 		Enum.Material.Metal
 	)
 	lid.Name = "Lid"
-	lid.CanCollide = false
+	for _, o in { -2, 2 } do
+		local wheel = Decor.trim(
+			dumpster,
+			Vector3.new(0.4, 0.6, 0.6),
+			at(Bank.Dumpster.x + o, 0.3, Bank.Dumpster.z - 1.2),
+			Color3.fromRGB(30, 30, 35)
+		)
+		wheel.Shape = Enum.PartType.Cylinder
+	end
 	dumpster.PrimaryPart = bin
 	dumpster.Parent = model
 
@@ -360,27 +761,29 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 		end
 		local pm = Instance.new("Model")
 		pm.Name = "Pizza"
-		local box = part(pm, Vector3.new(4, 0.3, 4), at(22, 3.35, 11.5), Color3.fromRGB(230, 200, 150))
-		box.CanCollide = false
-		local pie = part(
+		Decor.trim(
+			pm,
+			Vector3.new(4, 0.3, 4),
+			at(22, 3.35, 11.5),
+			Color3.fromRGB(230, 200, 150),
+			Enum.Material.Cardboard
+		)
+		local pie = Decor.trim(
 			pm,
 			Vector3.new(0.3, 3.4, 3.4),
 			at(22, 3.6, 11.5) * CFrame.Angles(0, 0, math.pi / 2),
 			Color3.fromRGB(240, 170, 60)
 		)
 		pie.Shape = Enum.PartType.Cylinder
-		pie.CanCollide = false
 		for _, o in { { -0.7, -0.5 }, { 0.6, 0.4 }, { -0.2, 0.9 }, { 0.8, -0.8 } } do
-			local pep = part(
+			local pep = Decor.trim(
 				pm,
 				Vector3.new(0.35, 0.6, 0.6),
 				at(22 + o[1], 3.78, 11.5 + o[2]) * CFrame.Angles(0, 0, math.pi / 2),
 				Color3.fromRGB(200, 50, 40)
 			)
 			pep.Shape = Enum.PartType.Cylinder
-			pep.CanCollide = false
 		end
-		tag(box, "🍕", 2.4, Color3.new(1, 1, 1), Vector2.new(40, 40))
 		pm.Parent = model
 		pizza = pm
 	end
@@ -389,9 +792,8 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 	-- Police lights on the street (off until the police are coming)
 	local sirens: { PointLight } = {}
 	for i, x in { 6, 38, 64 } do
-		local holder = part(model, Vector3.new(0.4, 0.4, 0.4), at(x, 6, -7), Color3.new(0, 0, 0))
+		local holder = trim(Vector3.new(0.4, 0.4, 0.4), at(x, 6, roadZ), Color3.new(0, 0, 0))
 		holder.Transparency = 1
-		holder.CanCollide = false
 		local light = Instance.new("PointLight")
 		light.Range = 34
 		light.Brightness = 0
@@ -402,41 +804,27 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 	end
 	local policeOn = false
 
-	-- Shop sign over the front door (its Front face looks down the street side, -z)
-	local board = part(
+	-- The getaway van along the curb, cab towards +x, back doors open towards the start spot
+	local van = VanModel.build(
+		CFrame.lookAt(
+			origin + Vector3.new(Bank.Van.x, 0.2, Bank.Van.z),
+			origin + Vector3.new(Bank.Van.x + 1, 0.2, Bank.Van.z)
+		),
+		Color3.fromRGB(240, 120, 40),
 		model,
-		Vector3.new(26, 4, 0.6),
-		at(22, Bank.WallHeight + 2.2, -0.8),
-		Color3.fromRGB(40, 120, 90),
-		Enum.Material.Wood
+		"HEIST",
+		true
 	)
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Front
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 25
-	gui.Parent = board
-	local signText = Instance.new("TextLabel")
-	signText.BackgroundTransparency = 1
-	signText.Size = UDim2.fromScale(1, 1)
-	signText.Text = "PAWN SHOP"
-	signText.TextScaled = true
-	signText.Font = Enum.Font.LuckiestGuy
-	signText.TextColor3 = Color3.fromRGB(255, 230, 120)
-	signText.Parent = gui
-
-	-- The getaway van: back doors towards the shop
-	local van = VanModel.build(at(Bank.Van.x, 0.2, Bank.Van.z), Color3.fromRGB(240, 120, 40), model, nil)
 	-- Loading spot marker behind the van
-	local mark = part(
-		model,
-		Vector3.new(0.2, 8, 8),
-		at(Bank.VanBack.x, 0.45, Bank.VanBack.z + 1.5) * CFrame.Angles(0, 0, math.pi / 2),
+	local mark = trim(
+		Vector3.new(0.1, 6, 6),
+		at(Bank.VanBack.x - 1.5, 0.27, Bank.VanBack.z) * CFrame.Angles(0, 0, math.pi / 2),
 		Color3.fromRGB(255, 210, 60),
 		Enum.Material.Neon
 	)
 	mark.Shape = Enum.PartType.Cylinder
-	mark.Transparency = 0.55
-	mark.CanCollide = false
+	mark.Transparency = 0.6
+	local _ = lamps
 
 	model.Parent = workspace
 
@@ -525,8 +913,8 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 			local info = Loot.Kinds[kind]
 			local tag = Instance.new("BillboardGui")
 			tag.Name = "Tag"
-			tag.Size = UDim2.fromOffset(120, 34)
-			tag.StudsOffsetWorldSpace = Vector3.new(0, 4.2, 0)
+			tag.Size = UDim2.fromScale(5.5, 1.6)
+			tag.StudsOffsetWorldSpace = Vector3.new(0, 3.6, 0)
 			tag.MaxDistance = Loot.ShowTagDistance
 			tag.LightInfluence = 0
 			tag.Parent = m.PrimaryPart
