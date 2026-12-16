@@ -35,6 +35,8 @@ jobs:
         env:
           KEY: ${{ secrets.CM_PUBLISHING_KEY }}
         run: |
+          # Keys pasted from a phone often carry an invisible space or line break
+          KEY="$(printf '%s' "$KEY" | tr -d '[:space:]')"
           if [ -z "$KEY" ]; then
             echo "::error::Secret CM_PUBLISHING_KEY is not set"
             exit 1
