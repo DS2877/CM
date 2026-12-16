@@ -10,11 +10,13 @@ local Services = script.Services
 local Data = require(Services.Data)
 local City = require(Services.City)
 local Heist = require(Services.Heist)
+local Economy = require(Services.Economy)
 local Admin = require(Services.Admin)
 
 Remotes.setup()
 City.build()
 Heist.setup()
+Economy.setup()
 Admin.setup()
 
 local function onPlayerAdded(player: Player)
@@ -22,18 +24,25 @@ local function onPlayerAdded(player: Player)
 		local humanoid = character:WaitForChild("Humanoid", 10)
 		if humanoid and humanoid:IsA("Humanoid") and not Heist.isInHeist(player) then
 			City.applyMovement(humanoid)
+			-- respawn on your own block
+			character:WaitForChild("HumanoidRootPart", 10)
+			task.defer(City.sendHome, player)
 		end
 	end)
 	local data = Data.load(player)
 	if not data then
 		return
 	end
-	Admin.sync(player)
+	City.assign(player)
+	Economy.join(player)
+	City.sendHome(player)
 	player:SetAttribute("Loaded", true)
 end
 
 local function onPlayerRemoving(player: Player)
 	Heist.onLeave(player)
+	Economy.leave(player)
+	City.release(player)
 	Data.release(player)
 end
 

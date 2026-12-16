@@ -1,7 +1,7 @@
 --!strict
 -- Admin dashboard backend. Only admins (Config/Admin: experience owner, extra user ids, everyone
 -- in Studio) may call AdminAction; everything is re-checked here, the client only asks.
--- Commands: give Cash/Rep, set the alarm, pick the night, end/abort the heist, reset the profile.
+-- Commands: give Cash/Rep, skip ahead 1 h / 10 h, set the alarm, pick the night, end/abort the heist, reset the profile.
 -- "Show guard thinking" is purely visual and lives on the client.
 
 local Players = game:GetService("Players")
@@ -15,6 +15,8 @@ local Remotes = require(Shared.Remotes)
 
 local Data = require(script.Parent.Data)
 local Heist = require(script.Parent.Heist)
+local City = require(script.Parent.City)
+local Economy = require(script.Parent.Economy)
 local RateLimit = require(script.Parent.Parent.Util.RateLimit)
 
 local Admin = {}
@@ -50,14 +52,7 @@ local function notice(player: Player, text: string)
 	Remotes.get(Remotes.Names.Notice):FireClient(player, { text = text })
 end
 
-local function sync(player: Player)
-	local data = Data.get(player)
-	if data then
-		player:SetAttribute("Cash", data.Cash)
-		player:SetAttribute("Rep", data.Rep)
-		player:SetAttribute("HeistsDone", data.Heists.Done)
-	end
-end
+local sync = Economy.sync
 
 local actions: { [string]: (player: Player, arg: unknown) -> () } = {
 	cash = function(player, arg)
@@ -111,9 +106,17 @@ local actions: { [string]: (player: Player, arg: unknown) -> () } = {
 			notice(player, "First heist skipped: police are on!")
 		end
 	end,
+	-- Jump ahead in time: income and Rep as if you'd been away (1 or 10 hours)
+	skip = function(player, arg)
+		if arg == 1 or arg == 10 then
+			Economy.skip(player, arg :: number)
+		end
+	end,
 	reset = function(player)
 		Heist.adminAbort(player)
 		if Data.reset(player) then
+			City.refresh(player)
+			Economy.join(player)
 			sync(player)
 			notice(player, "Profile reset. Next heist is your first again.")
 		end

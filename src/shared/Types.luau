@@ -57,4 +57,10 @@ export type HeistResult = {
 	reason: string, -- "drive" | "police" | "left"
 }
 
+-- kind "income": amounts { [businessId] = $ } earned since the last one (only a visual)
+-- kind "level": id, level, tier, tierUp (a business got a level after you bought it)
+-- kind "gear": id, level
+-- kind "away": cash, rep, seconds (earned while you were offline)
+export type CityEvent = { [string]: any }
+
 return {}

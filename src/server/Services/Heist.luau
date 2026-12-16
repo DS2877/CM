@@ -393,7 +393,7 @@ local function finish(run: Run, reason: string)
 	local root = rootPart(player)
 	if root then
 		root.AssemblyLinearVelocity = Vector3.zero
-		root.CFrame = City.returnCFrame()
+		root.CFrame = City.returnCFrame(player)
 	end
 end
 
@@ -1208,7 +1208,7 @@ function Heist.adminAbort(player: Player)
 		cleanup(run)
 		local root = rootPart(player)
 		if root then
-			root.CFrame = City.returnCFrame()
+			root.CFrame = City.returnCFrame(player)
 		end
 		remote(Remotes.Names.HeistResult):FireClient(player, nil)
 	end

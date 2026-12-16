@@ -10,6 +10,7 @@ local CityHUD = require(Controllers.CityHUD)
 local HeistController = require(Controllers.HeistController)
 local LootStack = require(Controllers.LootStack)
 local AdminPanel = require(Controllers.AdminPanel)
+local DistrictUI = require(Controllers.DistrictUI)
 local Look = require(script.Util.Look)
 
 Look.apply("City")
@@ -24,4 +25,5 @@ while player:GetAttribute("Loaded") ~= true and waited < 60 do
 end
 
 CityHUD.start()
+DistrictUI.start()
 AdminPanel.start()

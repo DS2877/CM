@@ -112,6 +112,19 @@ function Decor.window(parent: Instance, cf: CFrame, w: number, h: number, lit: b
 	)
 end
 
+-- A cheaper window: frame, pane and sill.
+function Decor.simpleWindow(parent: Instance, cf: CFrame, w: number, h: number, lit: boolean, frame: Color3)
+	Decor.trim(parent, Vector3.new(w + 0.7, h + 0.7, 0.25), cf * CFrame.new(0, 0, -0.12), frame)
+	local pane = Decor.trim(
+		parent,
+		Vector3.new(w, h, 0.1),
+		cf * CFrame.new(0, 0, -0.26),
+		if lit then LIT else DARK_GLASS
+	)
+	pane.Reflectance = if lit then 0 else 0.12
+	Decor.trim(parent, Vector3.new(w + 1, 0.3, 0.7), cf * CFrame.new(0, -h / 2 - 0.45, -0.4), frame)
+end
+
 -- A shop window: a wide lit pane behind glass with mullions, in a dark frame.
 function Decor.shopfront(parent: Instance, cf: CFrame, w: number, h: number, lit: boolean, frame: Color3)
 	Decor.trim(parent, Vector3.new(w + 0.6, h + 0.6, 0.25), cf * CFrame.new(0, 0, -0.12), frame)
@@ -168,6 +181,7 @@ export type BuildingOpts = {
 	shop: { name: string, color: Color3 }?, -- storefront with an awning and a sign
 	door: boolean?,
 	firstRow: number?, -- height of the lowest row of upper windows (default 10)
+	simple: boolean?, -- cheaper upper windows (3 parts instead of 6) to stay inside the part budget
 	rng: Random?,
 }
 
@@ -235,7 +249,11 @@ function Decor.building(
 	while y + 2.6 < height - 0.5 do
 		for i = 1, cols do
 			local x = -width / 2 + span * (i - 0.5)
-			Decor.window(m, cf * CFrame.new(x, y, 0), 2.6, 3.4, rng:NextNumber() < lit, trim)
+			if o.simple then
+				Decor.simpleWindow(m, cf * CFrame.new(x, y, 0), 2.6, 3.4, rng:NextNumber() < lit, trim)
+			else
+				Decor.window(m, cf * CFrame.new(x, y, 0), 2.6, 3.4, rng:NextNumber() < lit, trim)
+			end
 		end
 		y += 7
 	end

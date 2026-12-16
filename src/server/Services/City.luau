@@ -1,6 +1,9 @@
 --!strict
--- The city: a street with your hideout, its neighbours and the getaway van parked at the curb.
--- Built in code by the server (Shared/Decor) and shared by everyone. Businesses come in M3.
+-- The district (DESIGN.md §3): a square with a fountain in the middle, a ring road around it and
+-- eight blocks on the outside, two per side, all facing the square. Every player gets a block
+-- when they join: their hideout, their getaway van at the curb and their three businesses,
+-- which grow with the level (Shared/BusinessModel). Free blocks are fenced-off empty lots.
+-- Built in code by the server (Shared/Decor) and shared by everyone.
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -9,111 +12,316 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local CityConfig = require(Shared.Config.City)
 local VanModel = require(Shared.VanModel)
+local Decor = require(Shared.Decor)
+local BusinessModel = require(Shared.BusinessModel)
+local DistrictGeo = require(Shared.DistrictGeo)
+local Economy = require(Shared.Economy)
+local Format = require(Shared.Format)
+
+local Data = require(script.Parent.Data)
 
 local City = {}
 
+local D = CityConfig.District
 local vanTouched: ((player: Player) -> ())? = nil
-local spawnCFrame = CFrame.new()
+local plazaSpawn = CFrame.new(0, 3.5, -20)
+local world: Folder
 
-local Decor = require(Shared.Decor)
-
-local SHOPS = {
-	{ name = "DONUTS", color = Color3.fromRGB(240, 120, 160) },
-	{ name = "BOOKS", color = Color3.fromRGB(70, 140, 200) },
-	{ name = "PHONE FIX", color = Color3.fromRGB(90, 190, 120) },
-	{ name = "FLOWERS", color = Color3.fromRGB(250, 180, 60) },
+type PlotState = {
+	plot: DistrictGeo.Plot,
+	owner: Player?,
+	folder: Folder, -- everything on the block (rebuilt when the owner changes)
+	models: { [string]: Model }, -- business id -> model
+	levels: { [string]: number }, -- the levels the models show
 }
-local COLORS = {
-	Color3.fromRGB(176, 112, 92),
-	Color3.fromRGB(120, 140, 165),
-	Color3.fromRGB(205, 175, 125),
-	Color3.fromRGB(140, 120, 160),
-	Color3.fromRGB(110, 150, 130),
-	Color3.fromRGB(190, 135, 110),
-}
+local plots: { PlotState } = {}
+local plotOf: { [Player]: PlotState } = {}
 
--- Buildings with their fronts on the sidewalk, filling x1..x2 on one side of the street.
-local shopCount = 0
-local function row(world: Instance, north: boolean, x1: number, x2: number, rng: Random)
-	local s = CityConfig.Street
-	local edge = s.RoadWidth / 2 + s.SidewalkWidth
-	local z = if north then edge else -edge
-	local x = x1
-	while x2 - x >= 16 do
-		local width = math.min(rng:NextInteger(4, 6) * 4, x2 - x)
-		if x2 - x - width < 16 then
-			width = x2 - x
-		end
-		local cx = x + width / 2
-		shopCount += 1
-		local cf = CFrame.lookAt(Vector3.new(cx, 0, z), Vector3.new(cx, 0, 0))
-		Decor.building(world, cf, width - 0.4, rng:NextInteger(3, 5) * 7 + 2, s.BuildingDepth, {
-			color = COLORS[rng:NextInteger(1, #COLORS)],
-			lit = 0.25,
-			shop = if shopCount % 3 == 1 then SHOPS[(shopCount // 3) % #SHOPS + 1] else nil,
-			rng = rng,
-		})
-		x += width
-	end
+local GRASS = Color3.fromRGB(110, 160, 90)
+local PAVING = Color3.fromRGB(214, 206, 192)
+local SIDEWALK = Color3.fromRGB(205, 198, 185)
+local CURB = Color3.fromRGB(175, 172, 165)
+local ASPHALT = Color3.fromRGB(58, 60, 68)
+local LINE = Color3.fromRGB(245, 210, 80)
+
+-- Plot coordinates (x across, z inwards from the front line) -> world.
+local function at(p: DistrictGeo.Plot, lx: number, lz: number, y: number?): Vector3
+	local x, z = DistrictGeo.toWorld(p, lx, lz)
+	return Vector3.new(x, y or 0, z)
 end
 
-function City.build()
-	local s = CityConfig.Street
-	local world = Instance.new("Folder")
-	world.Name = "City"
-	world.Parent = workspace
-	local rng = Random.new(2026)
+-- A CFrame at a plot point facing the street (what Decor.building expects).
+local function facing(p: DistrictGeo.Plot, lx: number, lz: number, y: number?): CFrame
+	local pos = at(p, lx, lz, y)
+	return CFrame.lookAt(pos, pos - Vector3.new(p.bx, 0, p.bz))
+end
 
-	local halfRoad = s.RoadWidth / 2
-	local sidewalk = s.SidewalkWidth
-	local edge = halfRoad + sidewalk
-	Decor.part(
-		world,
-		Vector3.new(s.Length + 400, 1, 400),
-		CFrame.new(0, -0.5, 0),
-		Color3.fromRGB(110, 160, 90),
-		Enum.Material.Grass
+local function rect(
+	parent: Instance,
+	x1: number,
+	x2: number,
+	z1: number,
+	z2: number,
+	y: number,
+	h: number,
+	color: Color3,
+	material: Enum.Material
+)
+	return Decor.part(
+		parent,
+		Vector3.new(x2 - x1, h, z2 - z1),
+		CFrame.new((x1 + x2) / 2, y + h / 2, (z1 + z2) / 2),
+		color,
+		material
 	)
-	Decor.road(world, -s.Length / 2, s.Length / 2, 0, s.RoadWidth, sidewalk)
-	-- crossings at both ends
-	for _, x in { -s.Length / 2 + 14, s.Length / 2 - 14 } do
-		for k = -5, 5 do
-			Decor.trim(
+end
+
+-- The square, the ring road and its sidewalks, corner parks.
+local function buildCommons(rng: Random)
+	local P = D.PlazaHalf
+	local R = P + D.RoadWidth
+	local F = R + D.SidewalkWidth
+	rect(world, -400, 400, -400, 400, -1, 1, GRASS, Enum.Material.Grass)
+	-- ring road: north/south full width, east/west in between
+	rect(world, -R, R, P, R, 0, 0.2, ASPHALT, Enum.Material.Asphalt)
+	rect(world, -R, R, -R, -P, 0, 0.2, ASPHALT, Enum.Material.Asphalt)
+	rect(world, P, R, -P, P, 0, 0.2, ASPHALT, Enum.Material.Asphalt)
+	rect(world, -R, -P, -P, P, 0, 0.2, ASPHALT, Enum.Material.Asphalt)
+	-- dashed centre line around the ring
+	local mid = P + D.RoadWidth / 2
+	for t = -P + 4, P - 8, 12 do
+		for _, s in { -1, 1 } do
+			Decor.trim(world, Vector3.new(6, 0.05, 0.5), CFrame.new(t + 3, 0.22, s * mid), LINE)
+			Decor.trim(world, Vector3.new(0.5, 0.05, 6), CFrame.new(s * mid, 0.22, t + 3), LINE)
+		end
+	end
+	-- outer sidewalk (where the blocks start) with a curb
+	rect(world, -F, F, R, F, 0, 0.6, SIDEWALK, Enum.Material.Concrete)
+	rect(world, -F, F, -F, -R, 0, 0.6, SIDEWALK, Enum.Material.Concrete)
+	rect(world, R, F, -R, R, 0, 0.6, SIDEWALK, Enum.Material.Concrete)
+	rect(world, -F, -R, -R, R, 0, 0.6, SIDEWALK, Enum.Material.Concrete)
+	rect(world, -R, R, R, R + 0.6, 0, 0.7, CURB, Enum.Material.Concrete)
+	rect(world, -R, R, -R - 0.6, -R, 0, 0.7, CURB, Enum.Material.Concrete)
+	rect(world, R, R + 0.6, -R, R, 0, 0.7, CURB, Enum.Material.Concrete)
+	rect(world, -R - 0.6, -R, -R, R, 0, 0.7, CURB, Enum.Material.Concrete)
+
+	-- the square: paving, a curb, grass beds, a fountain in the middle
+	rect(world, -P, P, -P, P, 0, 0.6, PAVING, Enum.Material.Concrete)
+	for _, s in { -1, 1 } do
+		rect(world, -P - 0.6, P + 0.6, s * P - 0.3, s * P + 0.3, 0, 0.7, CURB, Enum.Material.Concrete)
+		rect(world, s * P - 0.3, s * P + 0.3, -P, P, 0, 0.7, CURB, Enum.Material.Concrete)
+	end
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			local cx, cz = sx * 40, sz * 40
+			rect(world, cx - 16, cx + 16, cz - 16, cz + 16, 0, 0.8, GRASS, Enum.Material.Grass)
+			Decor.tree(world, Vector3.new(cx, 0.8, cz), 1.3, rng)
+			Decor.bench(world, CFrame.lookAt(Vector3.new(cx - sx * 18, 0.6, cz), Vector3.new(0, 0.6, cz)))
+			Decor.lamp(
 				world,
-				Vector3.new(5, 0.05, 1.2),
-				CFrame.new(x, 0.23, k * 2.1),
-				Color3.fromRGB(240, 240, 235)
+				CFrame.lookAt(Vector3.new(sx * (P - 2), 0.6, sz * (P - 2)), Vector3.new(0, 0.6, 0)),
+				0.8
 			)
 		end
 	end
+	local stone = Color3.fromRGB(190, 185, 178)
+	local water = Color3.fromRGB(90, 170, 225)
+	local basin = Decor.part(
+		world,
+		Vector3.new(1.6, 22, 22),
+		CFrame.new(0, 1.4, 0) * CFrame.Angles(0, 0, math.pi / 2),
+		stone,
+		Enum.Material.Concrete
+	)
+	basin.Shape = Enum.PartType.Cylinder
+	local pool = Decor.trim(
+		world,
+		Vector3.new(0.4, 19, 19),
+		CFrame.new(0, 2.1, 0) * CFrame.Angles(0, 0, math.pi / 2),
+		water,
+		Enum.Material.Glass
+	)
+	pool.Shape = Enum.PartType.Cylinder
+	pool.Transparency = 0.2
+	Decor.part(world, Vector3.new(2.4, 7, 2.4), CFrame.new(0, 5, 0), stone, Enum.Material.Concrete)
+	local bowl = Decor.trim(
+		world,
+		Vector3.new(0.8, 8, 8),
+		CFrame.new(0, 8.6, 0) * CFrame.Angles(0, 0, math.pi / 2),
+		stone,
+		Enum.Material.Concrete
+	)
+	bowl.Shape = Enum.PartType.Cylinder
+	local spout = Decor.trim(world, Vector3.new(2, 2, 2), CFrame.new(0, 10, 0), water, Enum.Material.Glass)
+	spout.Shape = Enum.PartType.Ball
+	spout.Transparency = 0.3
+	-- a big sign facing the start
+	local board = Decor.part(
+		world,
+		Vector3.new(26, 5, 0.8),
+		CFrame.new(0, 4.4, -P + 10),
+		Color3.fromRGB(35, 30, 40),
+		Enum.Material.Wood
+	)
+	Decor.sign(
+		board,
+		Enum.NormalId.Back,
+		"CITY OF THIEVES",
+		Color3.fromRGB(255, 190, 70),
+		Enum.Font.LuckiestGuy
+	)
+	Decor.sign(
+		board,
+		Enum.NormalId.Front,
+		"CITY OF THIEVES",
+		Color3.fromRGB(255, 190, 70),
+		Enum.Font.LuckiestGuy
+	)
+	for _, x in { -11, 11 } do
+		Decor.trim(world, Vector3.new(0.8, 2.6, 0.8), CFrame.new(x, 1.6, -P + 10), Color3.fromRGB(60, 50, 45))
+	end
 
-	-- Your hideout (identity colour orange) in the middle of the north side
-	local hcf = CFrame.lookAt(Vector3.new(0, 0, edge), Vector3.new(0, 0, 0))
-	local hideout = Decor.building(world, hcf, 30, 24, s.BuildingDepth, {
+	-- corner parks between the blocks
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			local cx, cz = sx * (F + 22), sz * (F + 22)
+			Decor.tree(world, Vector3.new(cx, 0, cz), 1.5, rng)
+			Decor.tree(world, Vector3.new(cx + sx * 12, 0, cz - sz * 10), 1.1, rng)
+			Decor.tree(world, Vector3.new(cx - sx * 10, 0, cz + sz * 12), 1.2, rng)
+			Decor.bench(
+				world,
+				CFrame.lookAt(Vector3.new(sx * (F + 4), 0, sz * (F + 4)), Vector3.new(0, 0, 0))
+			)
+		end
+	end
+	-- a few parked cars on the ring (not in front of the blocks)
+	local carColors = {
+		Color3.fromRGB(80, 140, 220),
+		Color3.fromRGB(235, 205, 80),
+		Color3.fromRGB(120, 190, 150),
+		Color3.fromRGB(220, 90, 90),
+	}
+	for i, c in { { 1, 1 }, { -1, -1 }, { 1, -1 } } do
+		local x = c[1] * (R - 3.6)
+		local z = c[2] * 6
+		Decor.car(world, CFrame.lookAt(Vector3.new(x, 0.2, z), Vector3.new(x, 0.2, z + c[1])), carColors[i])
+	end
+	-- the skyline behind the blocks
+	local far = F + D.PlotDepth + 24
+	local colors = {
+		Color3.fromRGB(150, 160, 180),
+		Color3.fromRGB(180, 150, 130),
+		Color3.fromRGB(140, 150, 140),
+	}
+	for side = 0, 3 do
+		for k = -1, 1 do
+			local along = k * 70
+			local x, z
+			if side == 0 then
+				x, z = along, far
+			elseif side == 1 then
+				x, z = far, along
+			elseif side == 2 then
+				x, z = along, -far
+			else
+				x, z = -far, along
+			end
+			local pos = Vector3.new(x, 0, z)
+			local h = 40 + rng:NextInteger(0, 4) * 8
+			local body = Decor.part(
+				world,
+				Vector3.new(40, h, 30),
+				CFrame.lookAt(pos, Vector3.zero) * CFrame.new(0, h / 2, 15),
+				colors[rng:NextInteger(1, #colors)],
+				Enum.Material.Concrete
+			)
+			body.CastShadow = false
+		end
+	end
+end
+
+-- A fenced empty lot with a sign: nobody has this block yet.
+local function buildFree(state: PlotState)
+	local p = state.plot
+	local f = state.folder
+	local w = D.PlotWidth / 2 - 2
+	local wood = Color3.fromRGB(190, 160, 120)
+	for x = -w, w, 15.6 do
+		Decor.part(f, Vector3.new(0.5, 3.4, 0.5), CFrame.new(at(p, x, 1.5, 1.7)), wood, Enum.Material.Wood)
+	end
+	for _, y in { 1.2, 2.6 } do
+		Decor.trim(f, Vector3.new(w * 2, 0.35, 0.25), facing(p, 0, 1.5, y), wood, Enum.Material.Wood)
+	end
+	local board = Decor.trim(
+		f,
+		Vector3.new(9, 3, 0.3),
+		facing(p, 0, 1.2, 5),
+		Color3.fromRGB(250, 240, 220),
+		Enum.Material.Wood
+	)
+	Decor.sign(board, Enum.NormalId.Front, "FREE PLOT", Color3.fromRGB(90, 150, 70), Enum.Font.FredokaOne)
+	Decor.trim(f, Vector3.new(0.4, 3.6, 0.4), facing(p, 0, 1.4, 1.8), wood, Enum.Material.Wood)
+end
+
+local function businessInfo(id: string, level: number): BusinessModel.Info
+	local b = Economy.business(CityConfig, id)
+	local offer = Economy.nextBusiness(CityConfig, id, 0, 0)
+	return {
+		id = id,
+		name = if b then b.name else id,
+		level = level,
+		tier = Economy.tier(CityConfig, level),
+		width = D.Lots[id].w,
+		price = Format.cash(offer.price),
+		rep = if b then b.rep else 0,
+	}
+end
+
+local function buildBusiness(state: PlotState, id: string, level: number)
+	local old = state.models[id]
+	if old then
+		old:Destroy()
+	end
+	local lot = D.Lots[id]
+	state.models[id] =
+		BusinessModel.build(state.folder, facing(state.plot, lot.x, 0), businessInfo(id, level))
+	state.levels[id] = level
+end
+
+-- Your hideout, your van and your businesses.
+local function buildOwned(state: PlotState, player: Player)
+	local p = state.plot
+	local f = state.folder
+	local rng = Random.new(p.index * 97)
+	-- a concrete forecourt and a back yard
+	local lot = D.Lots.Hideout
+	local hcf = facing(p, lot.x, 0)
+	local hideout = Decor.building(f, hcf, lot.w, 24, 22, {
 		color = Color3.fromRGB(150, 92, 68),
 		trim = Color3.fromRGB(240, 220, 190),
-		lit = 0.3,
+		lit = 0.4,
 		door = false,
 		firstRow = 17,
+		simple = true,
 		rng = rng,
 	})
 	hideout.Name = "Hideout"
-	-- big orange garage door with ribs, a side door and the sign
-	Decor.trim(world, Vector3.new(15, 9, 0.3), hcf * CFrame.new(-4, 4.5, -0.1), Color3.fromRGB(60, 45, 40))
+	-- orange garage door with ribs, a side door and the sign
+	Decor.trim(f, Vector3.new(12, 9, 0.3), hcf * CFrame.new(-3.5, 4.5, -0.1), Color3.fromRGB(60, 45, 40))
 	for k = 0, 7 do
 		Decor.trim(
-			world,
-			Vector3.new(14, 0.9, 0.3),
-			hcf * CFrame.new(-4, 0.6 + k * 1.05, -0.25),
+			f,
+			Vector3.new(11, 0.9, 0.3),
+			hcf * CFrame.new(-3.5, 0.6 + k * 1.05, -0.25),
 			if k % 2 == 0 then Color3.fromRGB(245, 140, 45) else Color3.fromRGB(225, 120, 35),
 			Enum.Material.Metal
 		)
 	end
-	Decor.door(world, hcf * CFrame.new(10, 0, 0), Color3.fromRGB(80, 50, 38), Color3.fromRGB(240, 220, 190))
+	Decor.door(f, hcf * CFrame.new(6.5, 0, 0), Color3.fromRGB(80, 50, 38), Color3.fromRGB(240, 220, 190))
 	local board = Decor.trim(
-		world,
-		Vector3.new(20, 3.4, 0.5),
-		hcf * CFrame.new(-1, 11.5, -0.35),
+		f,
+		Vector3.new(18, 3.4, 0.5),
+		hcf * CFrame.new(0, 11.5, -0.35),
 		Color3.fromRGB(35, 30, 38),
 		Enum.Material.Wood
 	)
@@ -125,89 +333,101 @@ function City.build()
 	glow.Brightness = 1.5
 	glow.Color = Color3.fromRGB(255, 190, 120)
 	glow.Parent = board
+	-- the owner's name over the roof
+	local tag = Decor.trim(f, Vector3.new(1, 1, 1), CFrame.new(at(p, lot.x, 4, 30)), Color3.new(1, 1, 1))
+	tag.Transparency = 1
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(220, 44)
+	gui.MaxDistance = 160
+	gui.LightInfluence = 0
+	gui.Parent = tag
+	local name = Instance.new("TextLabel")
+	name.BackgroundTransparency = 1
+	name.Size = UDim2.fromScale(1, 1)
+	name.Text = player.DisplayName
+	name.TextScaled = true
+	name.Font = Enum.Font.LuckiestGuy
+	name.TextColor3 = Color3.fromRGB(255, 190, 70)
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 3
+	stroke.Color = Color3.fromRGB(40, 25, 20)
+	stroke.Parent = name
+	name.Parent = gui
 
-	-- Neighbours on both sides (they become your businesses in M3)
-	local half = s.Length / 2
-	row(world, true, -half, -15, rng)
-	row(world, true, 15, half, rng)
-	row(world, false, -half, half, rng)
+	-- street furniture on the curb
+	Decor.lamp(f, facing(p, -D.PlotWidth / 2 + 3, -D.SidewalkWidth + 1.2, 0.6), 0.6)
+	Decor.tree(f, at(p, D.PlotWidth / 2 - 3, -D.SidewalkWidth + 2.5, 0.6), 1, rng)
 
-	-- Street life: lamps, trees, benches, a hydrant and parked cars
-	for _, x in { -90, -54, -18, 18, 54, 90 } do
-		Decor.lamp(world, CFrame.lookAt(Vector3.new(x, 0.6, halfRoad + 1.2), Vector3.new(x, 0.6, 0)))
-		Decor.lamp(
-			world,
-			CFrame.lookAt(Vector3.new(x + 18, 0.6, -halfRoad - 1.2), Vector3.new(x + 18, 0.6, 0))
-		)
-	end
-	for _, x in { -72, -36, 36, 72, 100 } do
-		Decor.tree(world, Vector3.new(x, 0.6, halfRoad + 3), 1, rng)
-		Decor.tree(world, Vector3.new(x - 10, 0.6, -halfRoad - 3), 1, rng)
-	end
-	Decor.bench(world, CFrame.lookAt(Vector3.new(-26, 0.6, edge - 2), Vector3.new(-26, 0.6, 0)))
-	Decor.bench(world, CFrame.lookAt(Vector3.new(30, 0.6, -edge + 2), Vector3.new(30, 0.6, 0)))
-	Decor.hydrant(world, Vector3.new(16, 0.6, halfRoad + 1.5))
-	local carColors = {
-		Color3.fromRGB(80, 140, 220),
-		Color3.fromRGB(235, 205, 80),
-		Color3.fromRGB(120, 190, 150),
-		Color3.fromRGB(220, 90, 90),
-	}
-	for i, x in { -60, 40, 80 } do
-		Decor.car(
-			world,
-			CFrame.lookAt(Vector3.new(x, 0.2, halfRoad - 3.6), Vector3.new(x + 1, 0.2, halfRoad - 3.6)),
-			carColors[i]
-		)
-	end
-	for i, x in { -80, -30, 60 } do
-		Decor.car(
-			world,
-			CFrame.lookAt(Vector3.new(x, 0.2, -halfRoad + 3.6), Vector3.new(x - 1, 0.2, -halfRoad + 3.6)),
-			carColors[i % #carColors + 1]
-		)
-	end
-
-	-- Your getaway van, parked at the curb in front of the hideout (cab towards +x)
-	local van = CityConfig.VanSpot
-	local vanCf = CFrame.lookAt(Vector3.new(van.x, 0.2, van.z), Vector3.new(van.x + 1, 0.2, van.z))
-	VanModel.build(vanCf, Color3.fromRGB(240, 120, 40), world, "HEIST", false)
-	-- Walk to its back doors to start a heist (the HEIST! button does the same)
-	local zoneSize = CityConfig.VanZone
-	local backX = van.x - VanModel.BackOffset - zoneSize[1] / 2
+	-- the getaway van at the curb, cab to the right; walk to its back doors to start a heist
+	local v = D.VanSpot
+	local vanPos = at(p, v.x, v.z, 0.2)
+	local right = Vector3.new(p.rx, 0, p.rz)
+	VanModel.build(CFrame.lookAt(vanPos, vanPos + right), Color3.fromRGB(240, 120, 40), f, "HEIST", false)
+	local zoneSize = D.VanZone
+	local back = at(p, v.x - VanModel.BackOffset - zoneSize[1] / 2, v.z, 0)
 	local pad = Decor.trim(
-		world,
+		f,
 		Vector3.new(0.1, 5, 5),
-		CFrame.new(backX, 0.25, van.z) * CFrame.Angles(0, 0, math.pi / 2),
+		CFrame.new(back + Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, 0, math.pi / 2),
 		Color3.fromRGB(255, 200, 70),
 		Enum.Material.Neon
 	)
 	pad.Shape = Enum.PartType.Cylinder
 	pad.Transparency = 0.45
 	local zone = Decor.part(
-		world,
+		f,
 		Vector3.new(zoneSize[1], zoneSize[2], zoneSize[3]),
-		CFrame.new(backX, 2, van.z),
+		CFrame.fromMatrix(back + Vector3.new(0, 2, 0), right, Vector3.yAxis), -- x along the van
 		Color3.new(1, 1, 1),
 		nil,
 		{ Name = "VanZone", Transparency = 1, CanCollide = false, CanQuery = false }
 	)
 	zone.Touched:Connect(function(hit)
 		local character = hit.Parent
-		local player = character and Players:GetPlayerFromCharacter(character)
-		if player and vanTouched then
-			vanTouched(player)
+		local who = character and Players:GetPlayerFromCharacter(character)
+		if who and who == state.owner and vanTouched then
+			vanTouched(who)
 		end
 	end)
 
-	-- Spawn on the sidewalk in front of the hideout, looking at the van
-	local sp = CityConfig.Spawn
-	spawnCFrame = CFrame.lookAt(Vector3.new(sp.x, 3.5, sp.z), Vector3.new(van.x, 3.5, van.z))
+	local data = Data.get(player)
+	for id in BusinessModel.Styles do
+		buildBusiness(state, id, if data then (data.Businesses :: any)[id] or 0 else 0)
+	end
+end
+
+local function clear(state: PlotState)
+	state.folder:ClearAllChildren()
+	state.models = {}
+	state.levels = {}
+end
+
+function City.build()
+	world = Instance.new("Folder")
+	world.Name = "City"
+	world.Parent = workspace
+	buildCommons(Random.new(2026))
+	for i = 1, D.Plots do
+		local folder = Instance.new("Folder")
+		folder.Name = "Plot" .. i
+		folder.Parent = world
+		local state: PlotState = {
+			plot = DistrictGeo.plot(D, i),
+			owner = nil,
+			folder = folder,
+			models = {},
+			levels = {},
+		}
+		plots[i] = state
+		buildFree(state)
+	end
+
+	-- Fallback spawn in the square (you're moved to your block as soon as it's yours)
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Spawn"
 	spawn.Anchored = true
 	spawn.Size = Vector3.new(8, 0.2, 6)
-	spawn.CFrame = CFrame.new(sp.x, 0.7, sp.z)
+	spawn.CFrame = CFrame.new(plazaSpawn.Position.X, 0.7, plazaSpawn.Position.Z)
 	spawn.Transparency = 1
 	spawn.CanCollide = false
 	spawn.Neutral = true
@@ -221,13 +441,84 @@ function City.build()
 	Lighting.Ambient = Color3.fromRGB(100, 95, 110)
 end
 
+-- Give a player the first free block (after their data loaded). Returns the plot number.
+function City.assign(player: Player): number?
+	local existing = plotOf[player]
+	if existing then
+		return existing.plot.index
+	end
+	for _, state in plots do
+		if not state.owner then
+			state.owner = player
+			plotOf[player] = state
+			clear(state)
+			buildOwned(state, player)
+			player:SetAttribute("Plot", state.plot.index)
+			return state.plot.index
+		end
+	end
+	return nil
+end
+
+function City.release(player: Player)
+	local state = plotOf[player]
+	if not state then
+		return
+	end
+	plotOf[player] = nil
+	state.owner = nil
+	clear(state)
+	buildFree(state)
+end
+
+-- Rebuild the businesses whose level changed (after buying or an admin skip).
+function City.refresh(player: Player)
+	local state = plotOf[player]
+	local data = Data.get(player)
+	if not state or not data then
+		return
+	end
+	for id in BusinessModel.Styles do
+		local level = (data.Businesses :: any)[id] or 0
+		if state.levels[id] ~= level then
+			buildBusiness(state, id, level)
+		end
+	end
+end
+
+-- Where business `id` of this player stands (its front, at eye height), for effects.
+function City.lotPosition(player: Player, id: string): Vector3?
+	local state = plotOf[player]
+	local lot = D.Lots[id]
+	if not state or not lot then
+		return nil
+	end
+	return at(state.plot, lot.x, 0, 6)
+end
+
 function City.onVanTouched(callback: (player: Player) -> ())
 	vanTouched = callback
 end
 
--- Where you come back to after a heist.
-function City.returnCFrame(): CFrame
-	return spawnCFrame
+-- Where you stand in the city: on the sidewalk next to your van (or in the square).
+function City.returnCFrame(player: Player): CFrame
+	local state = plotOf[player]
+	if not state then
+		return plazaSpawn
+	end
+	local p = state.plot
+	local s = D.Spawn
+	local v = D.VanSpot
+	local pos = at(p, s.x, s.z, 3.5)
+	return CFrame.lookAt(pos, at(p, v.x, v.z, 3.5))
+end
+
+-- Move the player's character to their block.
+function City.sendHome(player: Player)
+	local character = player.Character
+	if character and character.PrimaryPart then
+		character:PivotTo(City.returnCFrame(player))
+	end
 end
 
 function City.walkSpeed(): number

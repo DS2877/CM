@@ -22,7 +22,8 @@ export type PlayerData = {
 	Rep: number,
 	Stars: number,
 	StarsAt: number,
-	LastSettled: number, -- server os.time() of the last idle settlement (M4)
+	LastSettled: number, -- server os.time() of the last income settlement (0 = never)
+	RepSeconds: number, -- time towards the next +1 Rep
 	Businesses: { HotDog: number, Laundry: number, Arcade: number },
 	Crew: { Bosse: CrewMember, Mimmi: CrewMember },
 	Gear: { Backpack: number, Sneakers: number },
@@ -44,6 +45,7 @@ local TEMPLATE: PlayerData = {
 	Stars = 0,
 	StarsAt = 0,
 	LastSettled = 0,
+	RepSeconds = 0,
 	Businesses = { HotDog = 0, Laundry = 0, Arcade = 0 },
 	Crew = { Bosse = crew(), Mimmi = crew() },
 	Gear = { Backpack = 0, Sneakers = 0 },

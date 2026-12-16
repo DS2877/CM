@@ -17,6 +17,7 @@ local CityHUD = {}
 
 local player = Players.LocalPlayer
 local noticeHolder: Frame? = nil
+local cashPillRef: Frame? = nil
 local heistButton: TextButton? = nil
 local blocked = false -- the result card is open
 
@@ -53,6 +54,22 @@ function CityHUD.notice(text: string)
 	end
 end
 
+-- Screen centre of the cash pill (flying bills land here), or nil before the HUD exists.
+function CityHUD.cashTarget(): Vector2?
+	local pill = cashPillRef
+	if not pill or not pill.Visible then
+		return nil
+	end
+	return pill.AbsolutePosition + pill.AbsoluteSize / 2
+end
+
+function CityHUD.bumpCash()
+	local pill = cashPillRef
+	if pill then
+		UI.bump(pill)
+	end
+end
+
 local function refreshHeistButton()
 	local b = heistButton
 	if b then
@@ -76,6 +93,7 @@ function CityHUD.start()
 	})
 	local top = UI.topRow(gui)
 	local cashPill, cash = UI.pill(top, "💵", Color3.fromRGB(130, 240, 130), 150, 1)
+	cashPillRef = cashPill
 	local repPill, rep = UI.pill(top, "⭐", Color3.fromRGB(255, 215, 90), 130, 2)
 	-- during a heist the same row shows the van value and your stack (HeistController)
 	local function pills()

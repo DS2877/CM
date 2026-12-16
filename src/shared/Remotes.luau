@@ -18,12 +18,15 @@ Remotes.Names = {
 	HeistThrow = "HeistThrow", -- () throw the top item
 	HeistLoad = "HeistLoad", -- () load the stack into the van
 	HeistDrive = "HeistDrive", -- () drive off and end the heist
+	BuyBusiness = "BuyBusiness", -- (id: string) buy the next level of your business (HotDog/Laundry/Arcade)
+	BuyGear = "BuyGear", -- (kind: string) buy the next step of Backpack or Sneakers
 	AdminAction = "AdminAction", -- (action: string, arg: any) admins only, re-checked on the server
 	-- server -> client
 	HeistBegin = "HeistBegin", -- (Types.HeistBegin) build the bank
 	HeistTick = "HeistTick", -- (Types.HeistTick) 10x per second: guards, alarm, police, van
 	HeistEvent = "HeistEvent", -- (Types.HeistEvent) item, thrown, loaded, caught, spotted, door, lock...
 	HeistResult = "HeistResult", -- (Types.HeistResult) the heist is over
+	CityEvent = "CityEvent", -- (Types.CityEvent) income, level up, gear, while you were away
 	Notice = "Notice", -- ({ text: string }) short message at the bottom
 }
 

@@ -90,6 +90,7 @@ local Heist = {
 		Lock = { rate = 6, burst = 4 },
 		Gadget = { rate = 2, burst = 2 },
 		Admin = { rate = 5, burst = 10 },
+		Buy = { rate = 4, burst = 6 },
 	},
 }
 

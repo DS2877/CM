@@ -36,10 +36,10 @@ The repo used to be Carrot Market. The old game is archived in git history at co
 ## Layout
 - `src/shared` → ReplicatedStorage.Shared
   - `Config/` Heist, Loot, Bank, Guards, Nights, Gadgets, City, Save, Admin, Assets, Audio
-  - Pure logic (no Roblox APIs, tested with Lune): `HeistRules`, `GuardBrain`, `SecurityCam`, `BankGeo`, `Idle`, `Format`
-  - `Remotes`, `Types`, `VanModel` and `Decor` (Roblox-only builders: the van; houses, lamps, trees, cars, road)
-- `src/server` → ServerScriptService.Server (Services: Data, City, Heist, Admin; Util/RateLimit; Packages/ProfileStore)
-- `src/client` → StarterPlayerScripts.Client (Controllers: CityHUD, HeistController, HeistUI (lock bar, pre-heist card), BankRender, GuardView, LootStack, AdminPanel; Util: UI, Panel, Sound, ItemModel, HeistFX (game feel), Haptics, Look (lighting presets))
+  - Pure logic (no Roblox APIs, tested with Lune): `HeistRules`, `GuardBrain`, `SecurityCam`, `BankGeo`, `Idle`, `Format`, `DistrictGeo` (plots around the square), `Economy` (next price, tiers)
+  - `Remotes`, `Types`, `VanModel`, `Decor` and `BusinessModel` (Roblox-only builders: the van; houses, lamps, trees, cars, road; a business by tier)
+- `src/server` → ServerScriptService.Server (Services: Data, City (square + 8 plots, one per player), Heist, Economy (buying, income, Rep, offline), Admin; Util/RateLimit; Packages/ProfileStore)
+- `src/client` → StarterPlayerScripts.Client (Controllers: CityHUD, DistrictUI (buy cards, flying bills), HeistController, HeistUI (lock bar, pre-heist card), BankRender, GuardView, LootStack, AdminPanel; Util: UI, Panel, Sound, ItemModel, HeistFX (game feel), Haptics, Look (lighting presets))
 - Pure modules take their config as an argument. If a pure module needs another one, use `if script then require(script.Parent.X) else (require :: any)("./X")` so it works in both Roblox and Lune.
 - The bank is drawn on the client from `Config/Bank`; the server only has it as data (`BankGeo`). Locked doors are extra walls (`BankGeo.withClosedDoors`); the server also checks every tick that you only change rooms through open doors. The lock marker runs on server time (`workspace:GetServerTimeNow()`), same formula on both sides (`HeistRules.lockMarker`). Each heist runs in its own slot in the world (`Config/Heist.SlotBaseX + slot * SlotSpacing`). Guards run on the server at 10 Hz and are sent only to the heist's player.
 - The stack on a player's back is replicated as the player attribute `Stack` (loot kinds, bottom first); `LootStack` draws it for everyone.

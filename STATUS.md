@@ -1,6 +1,6 @@
 # STATUS – City of Thieves
 
-Senast uppdaterad: 16 dec 2026. Aktuell fas: **M2 – rolig kupp (publicerad 16 dec). Väntar på Philips test "Är kuppen rolig?" (DESIGN.md §8) innan M3.**
+Senast uppdaterad: 16 dec 2026. Aktuell fas: **M3 – staden (publicerad 16 dec). Väntar på Philips test: "Pengar från en kupp syns som en större byggnad" (DESIGN.md §8).**
 
 Philip testade M1: spelet fungerar och konceptet är bra, men det behövs mycket mer för att det ska bli kul. Därför M2 nu.
 
@@ -142,6 +142,46 @@ Allt nytt gäller från **andra kuppen**. Första kuppen är fortfarande den sn�
 | Vakter har nycklar: deras vägar går genom låsta dörrar, men stängda dörrar blockerar sikt, kast och GRAB. | Vakterna ska aldrig fastna. |
 | Fake Mustache slutar fungera om du bär mer än 2 platser (den sitter kvar men lurar ingen). Har du för mycket när du trycker sparas prylen. | Designen: "så länge du bär högst 2 platser". |
 
+## M3 – Staden
+
+Staden är ombyggd till ett **kvarter runt ett torg**. I mitten ligger ett torg (140×140) med fontän, gräsrutor, träd, bänkar och en stor CITY OF THIEVES-skylt. Runt torget går en ringväg med trottoar. Utanför finns 8 tomter, två per sida, som alla vetter mot torget. Det finns parker i hörnen och höga hus längst bak.
+
+| Del | Status | Hur det testas |
+|---|---|---|
+| Din tomt | Klar | När du går med får du första lediga tomten (lediga tomter har staket och en FREE PLOT-skylt). Där står ditt gömställe med ditt namn ovanför, din skåpbil vid trottoaren och dina tre ställen. Du startar, och kommer tillbaka efter en kupp, på trottoaren bredvid bilen. Bara du kan starta en kupp genom att gå till din egen bils bakdörrar. Lämnar du spelet blir tomten ledig igen. |
+| Tre ställen | Klar | **Hot Dog Stand** ($100, 0 Rep), **Laundry** ($900, 30 Rep) och **Arcade** ($6 000, 90 Rep). Ett ställe du inte äger är en igenbommad butik med en FOR SALE-skylt (pris och Rep). |
+| Nivåer och utseende | Klar | Nivå 1–10, varje nivå kostar 55 % mer. Utseendet ändras vid nivå **1, 4, 7 och 10**: större och högre hus, markis och skylt, takskylt från nivå 7, och en tänd takskylt med en jättefigur på taket på nivå 10 (korv, tvättmaskin, joystick). Hot Dog nivå 1–3 är en korvvagn. Antalet kunder utanför växer med utseendet. Över varje ställe svävar namn och nivå. |
+| Köpkort | Klar | Gå fram till ett av dina ställen. Ett kort visas nere i mitten: namn, nivå, "+$X/min → +$Y/min" och en stor knapp **BUY $X** / **UPGRADE $X** (grå om pengarna inte räcker, "Needs N ⭐ Rep" om Rep saknas, MAX på nivå 10). |
+| Prylar | Klar | Vid gömstället visar kortet **🎒 Backpack** (8 → 10 → 12 → 14 platser) och **👟 Sneakers** (tappar mindre fart per plats). Priserna är $250, $1 500 och $8 000. |
+| Inkomst | Klar | Servern lägger till inkomst varje sekund, även under en kupp. Var 5:e sekund flyger sedlar ("💵 +$X") från dina ställen till kassan (bara när du ser dem). Köp ger en ring på marken, ett ljud, vibration och en text ("grew bigger!" när utseendet ändras). |
+| Rep | Klar | +1 Rep var 15:e minut, både när du spelar och när du är borta. Dessutom Rep från kupper som förut. |
+| Borta | Klar | När du kommer tillbaka får du inkomst och Rep för tiden du var borta, högst 10 h: "While you were away: +$X, +N Rep". |
+| Sparning | Klar | Nivåer, prylar, Rep och tid sparas i `RobCity_v1`. Köp sparas direkt. |
+| ADMIN | Klar | Nytt: **Skip 1 h** och **Skip 10 h** (inkomst och Rep som om du varit borta så länge). **Reset save** bygger också om dina ställen. |
+| Delar | Kontrollerat | Ett kvarter med allt på nivå 10 har cirka 235 delar (gräns 250). Fönstren på ställena och gömstället är enklare (3 delar i stället för 6) för att hålla gränsen. |
+
+### Så testar du M3 på iPhone (testet i DESIGN.md §8)
+
+1. Gå med. Du står på trottoaren vid din bil. Titta runt: torget i mitten, dina tre igenbommade butiker och ditt gömställe.
+2. Gör en kupp (HEIST! eller gå till bilens bakdörrar). Kom tillbaka med pengarna.
+3. Gå till korvståndet till vänster om gömstället och tryck **BUY**. En korvvagn dyker upp, och sedlar börjar flyga till kassan.
+4. Uppgradera till nivå 4 (⚙️ **+$1K** om det behövs): vagnen blir ett hus med markis. Det är gaten: *pengar från en kupp syns som en större byggnad*.
+5. Testa Rep-kravet: Laundry säger "Needs 30 ⭐ Rep". Ge dig ⚙️ **+10 Rep** tre gånger och köp.
+6. Testa ⚙️ **+$100K** och köp allt till nivå 10 för att se takskyltarna och figurerna.
+7. Köp Backpack vid gömstället och gör en kupp: traven rymmer 10 platser.
+8. Lämna spelet och kom tillbaka efter en stund: "While you were away …". ⚙️ **Skip 1 h** gör samma sak direkt.
+
+### Beslut i M3
+
+| Beslut | Varför |
+|---|---|
+| Inkomst när du är borta finns redan nu (designen lägger den i M4). Välkomstkortet kommer i M4, nu visas bara en rad text. | Det är samma uträkning som inkomst online, och utan den känns ställena meningslösa mellan besöken. |
+| Servern kräver inte att du står vid stället när du köper. | Kortet visas bara nära stället ändå, och köpet kan inte ge något du inte har råd med. |
+| Prylar säljs vid gömstället. | Designen säger inte var. Gömstället är "ditt" ställe. |
+| Rep-kravet gäller bara när du köper stället, inte uppgraderingar. | Designen nämner Rep för att låsa upp ställen. |
+| Tomterna delas ut i ordning och sparas inte (du får första lediga tomten varje gång). | Enklast. Allt som är ditt sparas ändå. |
+| M2-testet "Är kuppen rolig?" är inte rapporterat. | Philip bad om att fortsätta med nästa steg. |
+
 ## Avvikelser från designen (beslut, M0–M1)
 
 | Avvikelse | Varför |
@@ -169,14 +209,14 @@ Allt nytt gäller från **andra kuppen**. Första kuppen är fortfarande den sn�
 
 | Vad | När |
 |---|---|
-| Ställen, nivåer, uppgraderingar (Backpack/Sneakers finns redan i datan och i reglerna) | M3 |
-| Gänget, offline-inkomst, välkomstkort, stjärnor | M4 |
+| Gänget, välkomstkort, stjärnor (offline-inkomst finns redan) | M4 |
 | Första tio minuterna, troférummet, Frank, nästa mål | M5 |
 | Ljud som saknas (spelet låter ändå, med lånade ljud): Spotted ("!"), Police (siren), Caught (boing/soptunna), Denied. Ikoner för Cash/Rep (emoji används). | Ladda upp och lägg in i `Config/Assets.luau` |
-| Admin: hoppa fram 1 h/10 h, öppna Frank | När offline (M4) och Frank (M5) finns |
+| Admin: öppna Frank | När Frank finns (M5) |
+| Ljud för köp och nivå (Payout lånas) | Ladda upp och lägg in i `Config/Assets.luau` |
 | Medhjälpare på kortet före kuppen och stjärnor | M4 (gänget och Efterlyst) |
 | Ljud för lås (klick/klonk), kamera, rökbomb och soptunna (lånade ljud används nu) | Ladda upp och lägg in i `Config/Assets.luau` |
 
 ## Inte testat här
 
-Jag kan inte köra Roblox i den här miljön. Allt är kontrollerat med StyLua, Selene, Lune-testerna (regler, siktlinjer, vakternas lägen, Garys och Rons rundor, Steve som sover och vaknar, gömställen, rökbomb, vax, kameran, låsets markör, CLOSE CALL, stängda dörrar, simuleringen), en Luau-typkontroll (luau-lsp) och ett Rojo-bygge. Själva spelkänslan, kortet, låsstapeln och glidandet behöver ditt test på iPhone.
+Jag kan inte köra Roblox i den här miljön. Allt är kontrollerat med StyLua, Selene, Lune-testerna (regler, siktlinjer, vakternas lägen, Garys och Rons rundor, Steve som sover och vaknar, gömställen, rökbomb, vax, kameran, låsets markör, CLOSE CALL, stängda dörrar, simuleringen), en Luau-typkontroll (luau-lsp) och ett Rojo-bygge. Själva spelkänslan, kortet, låsstapeln och glidandet behöver ditt test på iPhone. Kvarteret (M3) är också bara kontrollerat med tester av tomternas geometri och priserna, plus en räkning av delarna. Hur torget och husen ser ut har jag inte sett.
