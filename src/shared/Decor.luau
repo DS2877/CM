@@ -294,7 +294,7 @@ end
 function Decor.lamp(parent: Instance, cf: CFrame, bright: number?): PointLight
 	local m = Instance.new("Model")
 	m.Name = "Lamp"
-	local metal = Color3.fromRGB(45, 50, 60)
+	local metal = Color3.fromRGB(40, 110, 180)
 	Decor.part(m, Vector3.new(0.9, 0.6, 0.9), cf * CFrame.new(0, 0.3, 0), metal, Enum.Material.Metal)
 	Decor.part(m, Vector3.new(0.45, 12, 0.45), cf * CFrame.new(0, 6, 0), metal, Enum.Material.Metal)
 	Decor.trim(m, Vector3.new(0.3, 0.3, 2.6), cf * CFrame.new(0, 11.9, -1.2), metal, Enum.Material.Metal)
@@ -344,7 +344,7 @@ function Decor.tree(parent: Instance, pos: Vector3, scale: number?, rng: Random?
 		Color3.fromRGB(105, 75, 50),
 		Enum.Material.Wood
 	)
-	local greens = { Color3.fromRGB(95, 170, 80), Color3.fromRGB(80, 150, 75), Color3.fromRGB(115, 180, 85) }
+	local greens = { Color3.fromRGB(90, 200, 80), Color3.fromRGB(70, 185, 95), Color3.fromRGB(140, 215, 70) }
 	for i, o in { Vector3.new(0, 7.2, 0), Vector3.new(1.4, 6.3, 0.6), Vector3.new(-1.2, 6.5, -0.8) } do
 		local d = (if i == 1 then 5.2 else 3.6) * s * r:NextNumber(0.9, 1.1)
 		Decor.trim(
@@ -362,8 +362,8 @@ end
 function Decor.bench(parent: Instance, cf: CFrame)
 	local m = Instance.new("Model")
 	m.Name = "Bench"
-	local wood = Color3.fromRGB(160, 105, 60)
-	local metal = Color3.fromRGB(50, 55, 60)
+	local wood = Color3.fromRGB(240, 90, 80)
+	local metal = Color3.fromRGB(40, 110, 180)
 	for _, x in { -2, 2 } do
 		Decor.part(m, Vector3.new(0.3, 1.6, 1.6), cf * CFrame.new(x, 0.8, 0), metal, Enum.Material.Metal)
 	end
@@ -466,7 +466,7 @@ function Decor.road(
 		parent,
 		Vector3.new(len, 0.2, width),
 		CFrame.new(cx, base + 0.1, z),
-		Color3.fromRGB(58, 60, 68),
+		Color3.fromRGB(72, 78, 98),
 		Enum.Material.Asphalt
 	)
 	local dash = 6
@@ -486,14 +486,14 @@ function Decor.road(
 			parent,
 			Vector3.new(len, 0.7, 0.6),
 			CFrame.new(cx, base + 0.35, edge + side * 0.3),
-			Color3.fromRGB(175, 172, 165),
+			Color3.fromRGB(255, 255, 255),
 			Enum.Material.Concrete
 		)
 		Decor.part(
 			parent,
 			Vector3.new(len, 0.6, sidewalk - 0.6),
 			CFrame.new(cx, base + 0.3, edge + side * (0.6 + (sidewalk - 0.6) / 2)),
-			Color3.fromRGB(205, 198, 185),
+			Color3.fromRGB(232, 226, 214),
 			Enum.Material.Concrete
 		)
 		-- paving seams every 5 studs

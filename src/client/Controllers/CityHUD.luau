@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Format = require(Shared.Format)
+local CrewConfig = require(Shared.Config.Crew)
 local Remotes = require(Shared.Remotes)
 
 local UI = require(script.Parent.Parent.Util.UI)
@@ -18,6 +19,7 @@ local CityHUD = {}
 local player = Players.LocalPlayer
 local noticeHolder: Frame? = nil
 local cashPillRef: Frame? = nil
+local topRowRef: Frame? = nil
 local heistButton: TextButton? = nil
 local blocked = false -- the result card is open
 
@@ -83,6 +85,37 @@ function CityHUD.setBlocked(value: boolean)
 	refreshHeistButton()
 end
 
+-- Is a heist or its result card on screen? (cards like the welcome card wait for this)
+function CityHUD.busy(): boolean
+	return blocked or player:GetAttribute("InHeist") == true
+end
+
+-- A round-ended button in the top row (hidden during heists), e.g. CREW.
+function CityHUD.addTopButton(text: string, color: Color3, width: number, order: number): TextButton
+	local row = topRowRef
+	assert(row, "CityHUD.start first")
+	local b: TextButton = UI.new("TextButton", {
+		Size = UDim2.fromOffset(width, 40),
+		BackgroundColor3 = color,
+		AutoButtonColor = true,
+		Text = "",
+		LayoutOrder = order,
+		Parent = row,
+	}, { UI.corner(20), UI.stroke(color:Lerp(Color3.new(0, 0, 0), 0.45), 2.5) })
+	UI.bigText({
+		Position = UDim2.fromOffset(8, 5),
+		Size = UDim2.new(1, -16, 1, -10),
+		Text = text,
+		Parent = b,
+	}, color:Lerp(Color3.new(0, 0, 0), 0.5), 2)
+	local function vis()
+		b.Visible = player:GetAttribute("InHeist") ~= true
+	end
+	player:GetAttributeChangedSignal("InHeist"):Connect(vis)
+	vis()
+	return b
+end
+
 function CityHUD.start()
 	local gui = UI.new("ScreenGui", {
 		Name = "CityHUD",
@@ -92,15 +125,26 @@ function CityHUD.start()
 		Parent = player:WaitForChild("PlayerGui"),
 	})
 	local top = UI.topRow(gui)
+	topRowRef = top
 	local cashPill, cash = UI.pill(top, "💵", Color3.fromRGB(130, 240, 130), 150, 1)
 	cashPillRef = cashPill
 	local repPill, rep = UI.pill(top, "⭐", Color3.fromRGB(255, 215, 90), 130, 2)
 	-- during a heist the same row shows the van value and your stack (HeistController)
+	-- wanted stars (only when you have some)
+	local starsPill, starsLabel = UI.pill(top, "🚨", Color3.fromRGB(255, 230, 90), 150, 3)
 	local function pills()
 		local inHeist = player:GetAttribute("InHeist") == true
 		cashPill.Visible = not inHeist
 		repPill.Visible = not inHeist
+		local st = player:GetAttribute("Stars")
+		local n = if typeof(st) == "number" then st else 0
+		starsPill.Visible = not inHeist and n > 0
+		starsLabel.Text = string.rep("★", n) .. string.rep("☆", math.max(0, CrewConfig.Wanted.Max - n))
 	end
+	player:GetAttributeChangedSignal("Stars"):Connect(function()
+		pills()
+		UI.bump(starsPill)
+	end)
 	player:GetAttributeChangedSignal("InHeist"):Connect(pills)
 	pills()
 	local function refresh()

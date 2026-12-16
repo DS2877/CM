@@ -27,6 +27,9 @@ local Haptics = require(script.Parent.Parent.Util.Haptics)
 local HeistFX = require(script.Parent.Parent.Util.HeistFX)
 local Look = require(script.Parent.Parent.Util.Look)
 local VanModel = require(Shared.VanModel)
+local CrewModel = require(Shared.CrewModel)
+local CrewConfig = require(Shared.Config.Crew)
+local CrewRules = require(Shared.CrewRules)
 local BankRender = require(script.Parent.BankRender)
 local GuardView = require(script.Parent.GuardView)
 local HeistUI = require(script.Parent.HeistUI)
@@ -511,9 +514,16 @@ local function onBegin(data: any)
 	refreshHud()
 	if data.card then
 		-- Pre-heist card over the loading screen: tonight's night, pick a gadget, GO!
-		card.open({ night = data.night, gadgets = data.gadgets, gadget = data.gadget }, function(gadget)
+		card.open({
+			night = data.night,
+			gadgets = data.gadgets,
+			gadget = data.gadget,
+			helpers = data.helpers or {},
+			helper = data.helper or "",
+			stars = data.stars or 0,
+		}, function(gadget, helper)
 			if current == c then
-				Remotes.get(Remotes.Names.HeistReady):FireServer(data.id, gadget)
+				Remotes.get(Remotes.Names.HeistReady):FireServer(data.id, gadget, helper)
 			end
 		end)
 	else
@@ -851,6 +861,18 @@ local function onEvent(e: any)
 	elseif kind == "gadgetOver" then
 		if e.gadget == "Mustache" then
 			setHint("Your mustache fell off!", 2.5)
+		end
+	elseif kind == "helper" then
+		-- your crew member waits by the van's back doors (and helps: more slots / x-ray)
+		local m = CrewRules.member(CrewConfig, e.id)
+		if m then
+			c.capacity = e.capacity or c.capacity
+			local pos = c.origin + Vector3.new(Bank.VanBack.x + 1, 0, Bank.SidewalkZ / 2)
+			CrewModel.build(c.built.model, CFrame.lookAt(pos, pos + Vector3.new(0, 0, 1)), m, true)
+			if e.xray then
+				c.guards.setXray(true)
+			end
+			setHint(m.icon .. " " .. m.name .. ": " .. m.heistText, 3.5)
 		end
 	elseif kind == "pizzaOver" then
 		c.built.setPizza(false)

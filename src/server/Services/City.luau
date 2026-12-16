@@ -17,6 +17,8 @@ local BusinessModel = require(Shared.BusinessModel)
 local DistrictGeo = require(Shared.DistrictGeo)
 local Economy = require(Shared.Economy)
 local Format = require(Shared.Format)
+local CrewConfig = require(Shared.Config.Crew)
+local CrewModel = require(Shared.CrewModel)
 
 local Data = require(script.Parent.Data)
 
@@ -33,16 +35,17 @@ type PlotState = {
 	folder: Folder, -- everything on the block (rebuilt when the owner changes)
 	models: { [string]: Model }, -- business id -> model
 	levels: { [string]: number }, -- the levels the models show
+	crew: Folder?, -- the crew standing on the block
 }
 local plots: { PlotState } = {}
 local plotOf: { [Player]: PlotState } = {}
 
-local GRASS = Color3.fromRGB(110, 160, 90)
-local PAVING = Color3.fromRGB(214, 206, 192)
-local SIDEWALK = Color3.fromRGB(205, 198, 185)
-local CURB = Color3.fromRGB(175, 172, 165)
-local ASPHALT = Color3.fromRGB(58, 60, 68)
-local LINE = Color3.fromRGB(245, 210, 80)
+local GRASS = Color3.fromRGB(105, 205, 95)
+local PAVING = Color3.fromRGB(250, 228, 196)
+local SIDEWALK = Color3.fromRGB(232, 226, 214)
+local CURB = Color3.fromRGB(255, 255, 255)
+local ASPHALT = Color3.fromRGB(72, 78, 98)
+local LINE = Color3.fromRGB(255, 220, 60)
 
 -- Plot coordinates (x across, z inwards from the front line) -> world.
 local function at(p: DistrictGeo.Plot, lx: number, lz: number, y: number?): Vector3
@@ -124,8 +127,8 @@ local function buildCommons(rng: Random)
 			)
 		end
 	end
-	local stone = Color3.fromRGB(190, 185, 178)
-	local water = Color3.fromRGB(90, 170, 225)
+	local stone = Color3.fromRGB(150, 205, 255)
+	local water = Color3.fromRGB(70, 200, 255)
 	local basin = Decor.part(
 		world,
 		Vector3.new(1.6, 22, 22),
@@ -209,9 +212,11 @@ local function buildCommons(rng: Random)
 	-- the skyline behind the blocks
 	local far = F + D.PlotDepth + 24
 	local colors = {
-		Color3.fromRGB(150, 160, 180),
-		Color3.fromRGB(180, 150, 130),
-		Color3.fromRGB(140, 150, 140),
+		Color3.fromRGB(160, 205, 250),
+		Color3.fromRGB(255, 190, 175),
+		Color3.fromRGB(190, 235, 175),
+		Color3.fromRGB(255, 225, 150),
+		Color3.fromRGB(215, 190, 250),
 	}
 	for side = 0, 3 do
 		for k = -1, 1 do
@@ -245,7 +250,7 @@ local function buildFree(state: PlotState)
 	local p = state.plot
 	local f = state.folder
 	local w = D.PlotWidth / 2 - 2
-	local wood = Color3.fromRGB(190, 160, 120)
+	local wood = Color3.fromRGB(255, 255, 250) -- a white picket fence
 	for x = -w, w, 15.6 do
 		Decor.part(f, Vector3.new(0.5, 3.4, 0.5), CFrame.new(at(p, x, 1.5, 1.7)), wood, Enum.Material.Wood)
 	end
@@ -259,7 +264,7 @@ local function buildFree(state: PlotState)
 		Color3.fromRGB(250, 240, 220),
 		Enum.Material.Wood
 	)
-	Decor.sign(board, Enum.NormalId.Front, "FREE PLOT", Color3.fromRGB(90, 150, 70), Enum.Font.FredokaOne)
+	Decor.sign(board, Enum.NormalId.Front, "FREE PLOT", Color3.fromRGB(60, 170, 80), Enum.Font.LuckiestGuy)
 	Decor.trim(f, Vector3.new(0.4, 3.6, 0.4), facing(p, 0, 1.4, 1.8), wood, Enum.Material.Wood)
 end
 
@@ -297,8 +302,8 @@ local function buildOwned(state: PlotState, player: Player)
 	local lot = D.Lots.Hideout
 	local hcf = facing(p, lot.x, 0)
 	local hideout = Decor.building(f, hcf, lot.w, 24, 22, {
-		color = Color3.fromRGB(150, 92, 68),
-		trim = Color3.fromRGB(240, 220, 190),
+		color = Color3.fromRGB(135, 95, 215),
+		trim = Color3.fromRGB(255, 240, 200),
 		lit = 0.4,
 		door = false,
 		firstRow = 17,
@@ -317,7 +322,7 @@ local function buildOwned(state: PlotState, player: Player)
 			Enum.Material.Metal
 		)
 	end
-	Decor.door(f, hcf * CFrame.new(6.5, 0, 0), Color3.fromRGB(80, 50, 38), Color3.fromRGB(240, 220, 190))
+	Decor.door(f, hcf * CFrame.new(6.5, 0, 0), Color3.fromRGB(255, 200, 60), Color3.fromRGB(255, 240, 200))
 	local board = Decor.trim(
 		f,
 		Vector3.new(18, 3.4, 0.5),
@@ -400,6 +405,7 @@ local function clear(state: PlotState)
 	state.folder:ClearAllChildren()
 	state.models = {}
 	state.levels = {}
+	state.crew = nil
 end
 
 function City.build()
@@ -417,6 +423,7 @@ function City.build()
 			folder = folder,
 			models = {},
 			levels = {},
+			crew = nil,
 		}
 		plots[i] = state
 		buildFree(state)
@@ -482,6 +489,40 @@ function City.refresh(player: Player)
 		local level = (data.Businesses :: any)[id] or 0
 		if state.levels[id] ~= level then
 			buildBusiness(state, id, level)
+		end
+	end
+end
+
+-- Your crew on your block: by the hideout door when free, in front of the place they run, gone
+-- while on a job.
+function City.refreshCrew(player: Player)
+	local state = plotOf[player]
+	local data = Data.get(player)
+	if not state or not data then
+		return
+	end
+	if state.crew then
+		state.crew:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Crew"
+	folder.Parent = state.folder
+	state.crew = folder
+	local p = state.plot
+	local freeSpot = 0
+	for _, m in CrewConfig.Members do
+		local d = (data.Crew :: any)[m.id]
+		if d and d.Owned and d.Task ~= "Job" then
+			local x, z
+			if d.Task == "Business" and D.Lots[d.Target] then
+				x, z = D.Lots[d.Target].x + D.Lots[d.Target].w / 2 - 2.5, -2.2
+			else
+				x, z = D.Lots.Hideout.x + 2 + freeSpot * 3.2, -2.6
+				freeSpot += 1
+			end
+			local pos = at(p, x, z, 0.6)
+			local street = pos - Vector3.new(p.bx, 0, p.bz)
+			CrewModel.build(folder, CFrame.lookAt(pos, street), m, true)
 		end
 	end
 end

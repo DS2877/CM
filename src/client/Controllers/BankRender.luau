@@ -96,12 +96,12 @@ local FLOORS: { [string]: FloorLook } = {
 	Shop = {
 		material = Enum.Material.Marble,
 		a = Color3.fromRGB(236, 226, 205),
-		b = Color3.fromRGB(70, 135, 125),
+		b = Color3.fromRGB(90, 200, 185),
 	},
-	Office = { material = Enum.Material.Fabric, a = Color3.fromRGB(95, 120, 160) },
-	Hallway = { material = Enum.Material.SmoothPlastic, a = Color3.fromRGB(196, 190, 178) },
-	Storage = { material = Enum.Material.Concrete, a = Color3.fromRGB(150, 150, 146) },
-	Vault = { material = Enum.Material.DiamondPlate, a = Color3.fromRGB(128, 134, 146) },
+	Office = { material = Enum.Material.Fabric, a = Color3.fromRGB(110, 150, 235) },
+	Hallway = { material = Enum.Material.SmoothPlastic, a = Color3.fromRGB(250, 228, 195) },
+	Storage = { material = Enum.Material.Concrete, a = Color3.fromRGB(205, 195, 175) },
+	Vault = { material = Enum.Material.DiamondPlate, a = Color3.fromRGB(160, 180, 215) },
 }
 
 local function isOuter(w: any): boolean
@@ -157,7 +157,7 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 	part(
 		Vector3.new(W + 360, 0.1, D + 300),
 		at(W / 2, -0.05, D / 2),
-		Color3.fromRGB(88, 120, 80),
+		Color3.fromRGB(105, 205, 95),
 		Enum.Material.Grass
 	)
 	local roadZ = Bank.SidewalkZ - Bank.RoadWidth / 2
@@ -174,13 +174,13 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 	part(
 		Vector3.new(14, 0.2, D + 8),
 		at(-7, 0.1, D / 2 + 2),
-		Color3.fromRGB(70, 72, 78),
+		Color3.fromRGB(72, 78, 98),
 		Enum.Material.Asphalt
 	)
 	part(
 		Vector3.new(14, 0.2, D + 8),
 		at(W + 7, 0.1, D / 2 + 2),
-		Color3.fromRGB(70, 72, 78),
+		Color3.fromRGB(72, 78, 98),
 		Enum.Material.Asphalt
 	)
 	for i = 0, 3 do
@@ -189,10 +189,10 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 	-- a low brick wall behind the bank
 	part(Vector3.new(W + 40, 4, 1), at(W / 2, 2, D + 5), Color3.fromRGB(150, 85, 70), Enum.Material.Brick)
 	local buildingColors = {
-		Color3.fromRGB(120, 135, 165),
-		Color3.fromRGB(175, 120, 95),
-		Color3.fromRGB(150, 130, 170),
-		Color3.fromRGB(110, 145, 125),
+		Color3.fromRGB(150, 195, 250),
+		Color3.fromRGB(255, 170, 140),
+		Color3.fromRGB(205, 170, 250),
+		Color3.fromRGB(150, 225, 165),
 	}
 	local function house(
 		x: number,
@@ -354,10 +354,10 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 	end
 
 	-- Walls (the same rectangles the server uses for sight lines; closed doors are drawn apart)
-	local brick = Color3.fromRGB(160, 82, 64)
-	local plaster = Color3.fromRGB(238, 228, 208)
-	local wainscot = Color3.fromRGB(118, 86, 64)
-	local cap = Color3.fromRGB(60, 52, 50)
+	local brick = Color3.fromRGB(225, 105, 85)
+	local plaster = Color3.fromRGB(255, 245, 222)
+	local wainscot = Color3.fromRGB(60, 175, 170)
+	local cap = Color3.fromRGB(255, 205, 70)
 	for _, w in baseGeo.walls do
 		local sx, sz = w.x2 - w.x1, w.z2 - w.z1
 		local cx, cz = w.x1 + sx / 2, w.z1 + sz / 2
@@ -407,7 +407,7 @@ function BankRender.build(origin: Vector3, opts: Options): Built
 	local board = trim(
 		Vector3.new(14, 1.7, 0.4),
 		at(front.x, H - 0.2, -0.85),
-		Color3.fromRGB(35, 95, 80),
+		Color3.fromRGB(40, 150, 125),
 		Enum.Material.Wood
 	)
 	Decor.sign(board, Enum.NormalId.Front, "PAWN SHOP", Color3.fromRGB(255, 225, 120), Enum.Font.LuckiestGuy)

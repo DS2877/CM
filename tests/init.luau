@@ -10,6 +10,7 @@ local suites = {
 	{ name = "SecurityCam", run = require("./SecurityCam.spec") },
 	{ name = "Idle", run = require("./Idle.spec") },
 	{ name = "District", run = require("./District.spec") },
+	{ name = "Crew", run = require("./Crew.spec") },
 	{ name = "Simulate", run = require("./Simulate.spec") },
 }
 

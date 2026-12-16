@@ -9,10 +9,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local CityConfig = require(Shared.Config.City)
+local CrewConfig = require(Shared.Config.Crew)
+local CrewRules = require(Shared.CrewRules)
 local HeistConfig = require(Shared.Config.Heist)
 local EconomyRules = require(Shared.Economy)
 local Idle = require(Shared.Idle)
-local Format = require(Shared.Format)
 local Remotes = require(Shared.Remotes)
 local Types = require(Shared.Types)
 
@@ -55,34 +56,97 @@ function Economy.sync(player: Player)
 	for _, id in GEAR do
 		player:SetAttribute("Gear_" .. id, (data.Gear :: any)[id] or 0)
 	end
+	player:SetAttribute("IncomePerMinute", math.floor(Economy.incomePerMinute(data) + 0.5))
+	local now = os.time()
+	player:SetAttribute("Stars", CrewRules.stars(CrewConfig.Wanted, data.Stars, data.StarsAt, now))
 	player:SetAttribute(
-		"IncomePerMinute",
-		math.floor(Idle.incomePerMinute(CityConfig, data.Businesses :: any) + 0.5)
+		"StarsFadeAt",
+		now + (CrewRules.nextFade(CrewConfig.Wanted, data.Stars, data.StarsAt, now) or 0)
 	)
 end
 
--- Add `seconds` of income and Rep time. Returns whole $ and Rep added.
-local function earn(player: Player, data: Data.PlayerData, seconds: number): (number, number)
-	local income = Idle.incomePerMinute(CityConfig, data.Businesses :: any)
+-- $ per minute right now, with the crew running businesses.
+function Economy.incomePerMinute(data: Data.PlayerData): number
+	return CrewRules.incomePerMinute(CityConfig, CrewConfig, data.Businesses :: any, data.Crew :: any)
+end
+
+-- Is anything waiting on the welcome card?
+local function hasWelcome(data: Data.PlayerData): boolean
+	local w = data.Welcome
+	return w.Cash > 0 or w.Rep > 0 or #w.Jobs > 0
+end
+
+-- Show the welcome card (if anything waits). Not during a heist: it comes after.
+function Economy.welcome(player: Player)
+	local data = Data.get(player)
+	if data and hasWelcome(data) and not Heist.isInHeist(player) then
+		local w = data.Welcome
+		event(player, { kind = "welcome", cash = w.Cash, rep = w.Rep, seconds = w.Seconds, jobs = w.Jobs })
+	end
+end
+
+-- Put a finished crew job on the welcome card.
+function Economy.addJob(player: Player, report: Data.JobReport)
+	local data = Data.get(player)
+	if data then
+		table.insert(data.Welcome.Jobs, report)
+	end
+end
+
+local function collect(player: Player)
+	local data = Data.get(player)
+	if not data or not hasWelcome(data) then
+		return
+	end
+	local w = data.Welcome
+	local cash = w.Cash
+	for _, job in w.Jobs do
+		cash += job.Cash
+	end
+	data.Cash += cash
+	data.Rep += w.Rep
+	data.Welcome = { Cash = 0, Rep = 0, Seconds = 0, Jobs = {} }
+	Economy.sync(player)
+	Data.save(player)
+	event(player, { kind = "collected", cash = cash })
+end
+
+-- Add `seconds` of income and Rep time. Returns whole $ and Rep added. `away` puts it on the
+-- welcome card instead of straight into your pocket.
+local function earn(player: Player, data: Data.PlayerData, seconds: number, away: boolean?): (number, number)
+	local income = Economy.incomePerMinute(data)
 	local exact = income * seconds / 60 + (pennies[player] or 0)
 	local cash = math.floor(exact)
 	pennies[player] = exact - cash
-	data.Cash += cash
 	local rep, left = Idle.repFor(CityConfig, data.RepSeconds + seconds)
 	data.RepSeconds = left
+	if away then
+		data.Welcome.Cash += cash
+		data.Welcome.Rep += rep
+		data.Welcome.Seconds += seconds
+		return cash, rep
+	end
+	data.Cash += cash
 	data.Rep += rep
 	-- for the bills
 	local bills = billed[player]
 	if bills then
 		for _, id in BUSINESSES do
-			local per = EconomyRules.businessIncome(CityConfig, id, (data.Businesses :: any)[id] or 0)
+			local per = CrewRules.businessIncome(
+				CityConfig,
+				CrewConfig,
+				id,
+				(data.Businesses :: any)[id] or 0,
+				data.Crew :: any
+			)
 			bills[id] = (bills[id] or 0) + per * seconds / 60
 		end
 	end
 	return cash, rep
 end
 
--- Called once the player's data loaded: pay what they earned while away.
+-- Called once the player's data loaded: what they earned while away goes on the welcome card
+-- (the crew's finished jobs are added by Services/Crew before the card is shown).
 function Economy.join(player: Player)
 	local data = Data.get(player)
 	if not data then
@@ -93,11 +157,8 @@ function Economy.join(player: Player)
 	local now = os.time()
 	if data.LastSettled > 0 then
 		local seconds = Idle.elapsed(CityConfig, data.LastSettled, now, true)
-		local cash, rep = earn(player, data, seconds)
+		earn(player, data, seconds, true)
 		billed[player] = {}
-		if cash > 0 or rep > 0 then
-			event(player, { kind = "away", cash = cash, rep = rep, seconds = seconds })
-		end
 	end
 	data.LastSettled = now
 	Economy.sync(player)
@@ -159,16 +220,17 @@ local function buyGear(player: Player, kind: unknown)
 	notice(player, GEAR_NAMES[kind :: string] .. " level " .. offer.level .. "!")
 end
 
--- Admin: jump ahead in time (same income and Rep as being away that long, no cap).
+-- Admin: jump ahead in time, as if you'd been away that long (the crew's jobs move on too, see
+-- Services/Admin). It lands on the welcome card.
 function Economy.skip(player: Player, hours: number)
 	local data = Data.get(player)
 	if not data then
 		return
 	end
-	local cash, rep = earn(player, data, hours * 3600)
+	local seconds = Idle.elapsed(CityConfig, 0, hours * 3600, true)
+	earn(player, data, seconds, true)
 	billed[player] = {}
 	Economy.sync(player)
-	notice(player, "+" .. hours .. " h: +" .. Format.cash(cash) .. ", +" .. rep .. " Rep")
 end
 
 function Economy.setup()
@@ -185,6 +247,12 @@ function Economy.setup()
 			buyGear(player, kind)
 		end
 	end)
+	local allowCollect = RateLimit.new(limit.rate, limit.burst)
+	Remotes.get(Remotes.Names.Collect).OnServerEvent:Connect(function(player)
+		if allowCollect(player) then
+			collect(player)
+		end
+	end)
 
 	-- Income while you play (also during heists: your businesses keep running)
 	task.spawn(function()
@@ -199,6 +267,10 @@ function Economy.setup()
 					local _, rep = earn(player, data, dt)
 					data.LastSettled = now
 					player:SetAttribute("Cash", data.Cash)
+					local stars = CrewRules.stars(CrewConfig.Wanted, data.Stars, data.StarsAt, now)
+					if player:GetAttribute("Stars") ~= stars then
+						Economy.sync(player)
+					end
 					if rep > 0 then
 						player:SetAttribute("Rep", data.Rep)
 						notice(player, "+" .. rep .. " Rep")

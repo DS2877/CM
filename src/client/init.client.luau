@@ -11,6 +11,7 @@ local HeistController = require(Controllers.HeistController)
 local LootStack = require(Controllers.LootStack)
 local AdminPanel = require(Controllers.AdminPanel)
 local DistrictUI = require(Controllers.DistrictUI)
+local CrewUI = require(Controllers.CrewUI)
 local Look = require(script.Util.Look)
 
 Look.apply("City")
@@ -26,4 +27,5 @@ end
 
 CityHUD.start()
 DistrictUI.start()
+CrewUI.start()
 AdminPanel.start()

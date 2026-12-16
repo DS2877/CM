@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local CityConfig = require(Shared.Config.City)
+local CrewConfig = require(Shared.Config.Crew)
 local HeistConfig = require(Shared.Config.Heist)
 local DistrictGeo = require(Shared.DistrictGeo)
 local Economy = require(Shared.Economy)
@@ -212,20 +213,28 @@ function DistrictUI.start()
 		local offer = Economy.nextBusiness(CityConfig, id, level, num("Rep"))
 		title.Text = (if b then b.name else id) .. (if level > 0 then "  ·  Lv " .. level else "")
 		title.TextColor3 = ACCENT[id] or Color3.new(1, 1, 1)
-		local now = Economy.businessIncome(CityConfig, id, level)
+		-- a crew member running the place adds 50 %
+		local mul, runner = 1, ""
+		for _, m in CrewConfig.Members do
+			if player:GetAttribute("Crew_" .. m.id) == "Business:" .. id then
+				mul, runner = 1 + CrewConfig.BusinessBonus, "  " .. m.icon .. " +50 %"
+			end
+		end
+		local now = Economy.businessIncome(CityConfig, id, level) * mul
 		if offer.reason == "max" then
-			info.Text = "+" .. Format.cash(now) .. "/min  ·  top level!"
+			info.Text = "+" .. Format.cash(now) .. "/min  ·  top level!" .. runner
 			style(buy, buyLabel, "MAX", false)
 			actions[buy] = function()
 				Sound.play("Denied")
 			end
 			return
 		end
-		local after = Economy.businessIncome(CityConfig, id, offer.level)
+		local after = Economy.businessIncome(CityConfig, id, offer.level) * mul
 		info.Text = (if level > 0 then "+" .. Format.cash(now) .. "/min → " else "Earns ")
 			.. "+"
 			.. Format.cash(after)
 			.. "/min"
+			.. runner
 		local verb = if level == 0 then "BUY " else "UPGRADE "
 		if offer.reason == "rep" then
 			style(buy, buyLabel, "Needs " .. (if b then b.rep else 0) .. " ⭐ Rep", false)
@@ -252,7 +261,17 @@ function DistrictUI.start()
 		end)
 	end
 	for _, attr in
-		{ "Cash", "Rep", "Biz_HotDog", "Biz_Laundry", "Biz_Arcade", "Gear_Backpack", "Gear_Sneakers" }
+		{
+			"Cash",
+			"Rep",
+			"Biz_HotDog",
+			"Biz_Laundry",
+			"Biz_Arcade",
+			"Gear_Backpack",
+			"Gear_Sneakers",
+			"Crew_Bosse",
+			"Crew_Mimmi",
+		}
 	do
 		player:GetAttributeChangedSignal(attr):Connect(refresh)
 	end
@@ -345,12 +364,6 @@ function DistrictUI.start()
 			end
 			Sound.play("Payout")
 			Haptics.pulse("light")
-		elseif e.kind == "away" then
-			local text = "While you were away: +" .. Format.cash(tonumber(e.cash) or 0)
-			if (tonumber(e.rep) or 0) > 0 then
-				text ..= ", +" .. tostring(e.rep) .. " Rep"
-			end
-			CityHUD.notice(text)
 		end
 	end)
 end

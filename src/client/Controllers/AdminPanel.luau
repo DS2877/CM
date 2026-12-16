@@ -95,6 +95,12 @@ function AdminPanel.start()
 		button("Skip 10 h", money, function()
 			send("skip", 10)
 		end)
+		local starsChoice = 0
+		button("Stars: 0", info, function(_, l)
+			starsChoice = (starsChoice + 1) % 6
+			l.Text = "Stars: " .. starsChoice
+			send("stars", starsChoice)
+		end)
 		for level = 0, 5 do
 			button("Alarm " .. level, heist, function()
 				send("alarm", level)

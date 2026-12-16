@@ -10,11 +10,17 @@ local Save = require(ReplicatedStorage.Shared.Config.Save)
 -- DESIGN.md §7 "Sparad data"
 export type CrewMember = {
 	Owned: boolean,
-	Task: string, -- "" | "Business" | "Job" | "Heist" (M4)
+	Task: string, -- "" | "Business" | "Job"
 	Target: string,
 	StartedAt: number,
 	EndsAt: number,
 }
+
+-- One finished crew job waiting on the welcome card.
+export type JobReport = { Member: string, Text: string, Cash: number, Trophy: string }
+
+-- What waits on the welcome card until you press COLLECT (DESIGN.md §3 "Medan du är borta").
+export type Welcome = { Cash: number, Rep: number, Seconds: number, Jobs: { JobReport } }
 
 export type PlayerData = {
 	Version: number,
@@ -28,6 +34,8 @@ export type PlayerData = {
 	Crew: { Bosse: CrewMember, Mimmi: CrewMember },
 	Gear: { Backpack: number, Sneakers: number },
 	Gadget: string, -- the gadget picked for the last heist (AGAIN reuses it)
+	Helper: string, -- the crew member picked for the last heist ("" = nobody)
+	Welcome: Welcome,
 	Trophies: { [string]: boolean },
 	Heists: { Done: number, Best: number, LastId: number },
 	District: { Owned: boolean, At: number },
@@ -50,6 +58,8 @@ local TEMPLATE: PlayerData = {
 	Crew = { Bosse = crew(), Mimmi = crew() },
 	Gear = { Backpack = 0, Sneakers = 0 },
 	Gadget = "SmokeBomb",
+	Helper = "",
+	Welcome = { Cash = 0, Rep = 0, Seconds = 0, Jobs = {} },
 	Trophies = {},
 	Heists = { Done = 0, Best = 0, LastId = 0 },
 	District = { Owned = false, At = 0 },
@@ -78,7 +88,7 @@ local function migrate(data: PlayerData)
 	end
 	data.Version = version
 	-- Fill nested defaults that Reconcile may not cover after migrations.
-	for _, key in { "Businesses", "Gear", "Heists", "District" } do
+	for _, key in { "Businesses", "Gear", "Heists", "District", "Welcome" } do
 		local t = (data :: any)[key]
 		for k, v in (TEMPLATE :: any)[key] do
 			if t[k] == nil then

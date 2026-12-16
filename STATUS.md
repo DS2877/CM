@@ -1,6 +1,6 @@
 # STATUS – City of Thieves
 
-Senast uppdaterad: 16 dec 2026. Aktuell fas: **M3 – staden (publicerad 16 dec). Väntar på Philips test: "Pengar från en kupp syns som en större byggnad" (DESIGN.md §8).**
+Senast uppdaterad: 16 dec 2026. Aktuell fas: **M4 – borta (publicerad 16 dec). Väntar på Philips test: "Stäng spelet i en timme och få rätt belopp" (DESIGN.md §8).**
 
 Philip testade M1: spelet fungerar och konceptet är bra, men det behövs mycket mer för att det ska bli kul. Därför M2 nu.
 
@@ -142,6 +142,44 @@ Allt nytt gäller från **andra kuppen**. Första kuppen är fortfarande den sn�
 | Vakter har nycklar: deras vägar går genom låsta dörrar, men stängda dörrar blockerar sikt, kast och GRAB. | Vakterna ska aldrig fastna. |
 | Fake Mustache slutar fungera om du bär mer än 2 platser (den sitter kvar men lurar ingen). Har du för mycket när du trycker sparas prylen. | Designen: "så länge du bär högst 2 platser". |
 
+## M4 – Borta
+
+Philip bad om "kvalitet i barnsliga färger i allt". Därför har M4 också en färgomgång, se sista raden i tabellen.
+
+| Del | Status | Hur det testas |
+|---|---|---|
+| Bosse | Klar | Går med direkt efter första kuppen. Ett stort kort säger "BOSSE JOINED YOUR CREW!". På en kupp med dig bär du 2 platser till. Han är stor, orange och skäggig. |
+| Mimmi | Klar | Går med vid 40 Rep. På en kupp med dig ser du vakterna genom väggarna (de lyser vitt omkring). Hon är liten och ljusblå med gult hår. |
+| Gängpanelen | Klar | **👥 CREW** uppe i raden (röd prick när någon är ledig). Ett färgglatt kort per medlem: **RUN A PLACE** (🌭 🧺 🕹️, stället ger 50 % mer, även offline; tryck på ✔ igen för att kalla hem) och **SEND ON A JOB** (30 min / 2 h / 8 h med belöningen på knappen). Under ett jobb visas en stapel och "Back in 1:23:45". Låsta medlemmar visar hur man får dem. |
+| Jobb | Klar | Misslyckas aldrig. Ger 15 / 50 / 180 minuters inkomst (minst som om du tjänade $3/min, så att nya spelare får något) och 10 % chans på ett nytt drömbyte till troférummet. 32 olika roliga rapporter ("Bosse stole the wrong painting. It was worth double."). Jobb fortsätter när du är borta. |
+| Gänget i staden | Klar | Lediga medlemmar står vid gömställets dörr, och den som sköter ett ställe står framför det. Den som är på jobb syns inte. Alla har namn ovanför huvudet. |
+| Medhjälpare på kupp | Klar | Kortet före kuppen har en ny rad **BRING A HELPER**: Nobody, Bosse eller Mimmi (grå om de är upptagna). Hjälparen väntar vid bilens bakdörrar under kuppen. AGAIN tar med samma hjälpare om den är ledig. |
+| Välkomstkortet | Klar | När du kommer tillbaka: "WELCOME BACK!" med vad ställena tjänade och hur länge du var borta, Rep, varje jobbrapport med belopp, nya troféer och "Now you can afford: …". En knapp, **COLLECT $X**, och sedlarna flyger till kassan. Jobb som blir klara medan du spelar ger samma kort ("YOUR CREW IS BACK!"). Kortet väntar tills en kupp och dess resultatkort är klara. Trycker du inte sparas allt till nästa gång. |
+| Stjärnor | Klar | Varje kupp ger en stjärna från den fjärde kuppen, högst 5. En försvinner var 20:e minut, även offline. 🚨 ★★☆☆☆ syns uppe i raden. På kortet före kuppen: vid 4 "👀 Big Ron is awake!", vid 5 "🚨 Alarm starts at 1!". Belöningen ändras aldrig. |
+| ADMIN | Klar | **Skip 1 h / 10 h** lägger nu inkomst och Rep på välkomstkortet och flyttar fram gängets jobb lika mycket. Det är gate-testet på en knapp. Ny: **Stars: N** (tryck för att välja 0–5). |
+| Färger | Klar | Ljusare dagsljus (14:36, mindre dis, mer mättnad). Staden har klargrönt gräs, krämigt torg, vita kantstenar, blå fontän, pastellfärgade hus i bakgrunden, vitt staket kring lediga tomter, röda bänkar och blå lyktstolpar. Gömstället är lila med orange port och gul dörr. Hot Dog är gul och röd, Laundry mintgrön och blå, Arcade lila och rosa. Banken har korallrött tegel, turkos panel med gul list, blåare kontor och ljusare golv. |
+
+### Så testar du M4 på iPhone (testet i DESIGN.md §8)
+
+1. Gå med. Har du gjort kupper visas "BOSSE JOINED YOUR CREW!". Tryck **YAY!**.
+2. Tryck **👥 CREW**. Låt Bosse sköta korvståndet (🌭): han går dit och stället visar "+50 %".
+3. Ge dig ⚙️ **+50 Rep**: Mimmi går med. Skicka henne på ett jobb på **30 min**.
+4. **Gate-testet:** titta på din inkomst per minut i köpkortet, stäng spelet i en timme och gå med igen. Välkomstkortet ska visa en timmes inkomst (60 × $/min), +4 Rep och Mimmis rapport. Tryck **COLLECT**. (Snabbversion: ⚙️ **Skip 1 h**.)
+5. Gör en kupp med Bosse som hjälpare: traven rymmer 2 platser till. Gör en med Mimmi: vakterna lyser genom väggarna.
+6. Ge dig ⚙️ **Stars: 4** och sedan **5**, tryck HEIST och läs kortet.
+
+### Beslut i M4
+
+| Beslut | Varför |
+|---|---|
+| Hjälparen väljs på kortet före kuppen, inte som en uppgift i gängpanelen. | Designen visar valet på kortet. Hjälparen kan bara vara ledig (inte på jobb eller i ett ställe). |
+| Ett jobb går inte att avbryta. Ett ställe kan man kalla hem från. | Enklast. Jobbet misslyckas aldrig, så det finns inget att rädda. |
+| Jobb ger minst 15/50/180 minuter × $3. | Med $0 i inkomst skulle jobbet ge $0. |
+| Allt från tiden borta (och klara jobb) väntar på välkomstkortet tills du trycker COLLECT. Rep också. | "En knapp hämtar allt" (designen). |
+| Bara en medlem per ställe ger bonus. | Annars kunde två medlemmar stapla bonusen på samma ställe. |
+| Med 5 stjärnor står larmet på 1 när du kliver ur bilen (inte under första kuppen). | Designen. |
+| Ett kvarter med allt på max har nu cirka 249 delar (gräns 250). | Gänget (7 delar per medlem) kom till. Nästa sak i kvarteret måste ta bort något annat. |
+
 ## M3 – Staden
 
 Staden är ombyggd till ett **kvarter runt ett torg**. I mitten ligger ett torg (140×140) med fontän, gräsrutor, träd, bänkar och en stor CITY OF THIEVES-skylt. Runt torget går en ringväg med trottoar. Utanför finns 8 tomter, två per sida, som alla vetter mot torget. Det finns parker i hörnen och höga hus längst bak.
@@ -209,7 +247,6 @@ Staden är ombyggd till ett **kvarter runt ett torg**. I mitten ligger ett torg 
 
 | Vad | När |
 |---|---|
-| Gänget, välkomstkort, stjärnor (offline-inkomst finns redan) | M4 |
 | Första tio minuterna, troférummet, Frank, nästa mål | M5 |
 | Ljud som saknas (spelet låter ändå, med lånade ljud): Spotted ("!"), Police (siren), Caught (boing/soptunna), Denied. Ikoner för Cash/Rep (emoji används). | Ladda upp och lägg in i `Config/Assets.luau` |
 | Admin: öppna Frank | När Frank finns (M5) |
@@ -219,4 +256,4 @@ Staden är ombyggd till ett **kvarter runt ett torg**. I mitten ligger ett torg 
 
 ## Inte testat här
 
-Jag kan inte köra Roblox i den här miljön. Allt är kontrollerat med StyLua, Selene, Lune-testerna (regler, siktlinjer, vakternas lägen, Garys och Rons rundor, Steve som sover och vaknar, gömställen, rökbomb, vax, kameran, låsets markör, CLOSE CALL, stängda dörrar, simuleringen), en Luau-typkontroll (luau-lsp) och ett Rojo-bygge. Själva spelkänslan, kortet, låsstapeln och glidandet behöver ditt test på iPhone. Kvarteret (M3) är också bara kontrollerat med tester av tomternas geometri och priserna, plus en räkning av delarna. Hur torget och husen ser ut har jag inte sett.
+Jag kan inte köra Roblox i den här miljön. Allt är kontrollerat med StyLua, Selene, Lune-testerna (regler, siktlinjer, vakternas lägen, Garys och Rons rundor, Steve som sover och vaknar, gömställen, rökbomb, vax, kameran, låsets markör, CLOSE CALL, stängda dörrar, simuleringen), en Luau-typkontroll (luau-lsp) och ett Rojo-bygge. Själva spelkänslan, kortet, låsstapeln och glidandet behöver ditt test på iPhone. Gänget, välkomstkortet och stjärnorna (M4) är kontrollerade med Lune-tester (upplåsning, +50 %, jobbelöningar, 30+ rapporter utan upprepning, stjärnor som försvinner, och gate-räkningen: en timme borta = 60 minuters inkomst och 4 Rep). Kvarteret (M3) är också bara kontrollerat med tester av tomternas geometri och priserna, plus en räkning av delarna. Hur torget och husen ser ut har jag inte sett.

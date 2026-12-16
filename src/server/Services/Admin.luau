@@ -11,12 +11,14 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local AdminConfig = require(Shared.Config.Admin)
 local HeistConfig = require(Shared.Config.Heist)
+local CrewConfig = require(Shared.Config.Crew)
 local Remotes = require(Shared.Remotes)
 
 local Data = require(script.Parent.Data)
 local Heist = require(script.Parent.Heist)
 local City = require(script.Parent.City)
 local Economy = require(script.Parent.Economy)
+local Crew = require(script.Parent.Crew)
 local RateLimit = require(script.Parent.Parent.Util.RateLimit)
 
 local Admin = {}
@@ -106,10 +108,27 @@ local actions: { [string]: (player: Player, arg: unknown) -> () } = {
 			notice(player, "First heist skipped: police are on!")
 		end
 	end,
+	-- Set the wanted stars (0..5) to test Ron awake (4) and the alarm at 1 (5)
+	stars = function(player, arg)
+		local data = Data.get(player)
+		if
+			data
+			and typeof(arg) == "number"
+			and arg >= 0
+			and arg <= CrewConfig.Wanted.Max
+			and arg % 1 == 0
+		then
+			data.Stars = arg
+			data.StarsAt = os.time()
+			sync(player)
+			notice(player, "Wanted stars: " .. arg)
+		end
+	end,
 	-- Jump ahead in time: income and Rep as if you'd been away (1 or 10 hours)
 	skip = function(player, arg)
 		if arg == 1 or arg == 10 then
 			Economy.skip(player, arg :: number)
+			Crew.skip(player, (arg :: number) * 3600)
 		end
 	end,
 	reset = function(player)
@@ -117,6 +136,7 @@ local actions: { [string]: (player: Player, arg: unknown) -> () } = {
 		if Data.reset(player) then
 			City.refresh(player)
 			Economy.join(player)
+			Crew.join(player)
 			sync(player)
 			notice(player, "Profile reset. Next heist is your first again.")
 		end

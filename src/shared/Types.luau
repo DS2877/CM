@@ -17,6 +17,9 @@ export type HeistBegin = {
 	card: boolean, -- show the pre-heist card (night, gadget, GO!) and wait for GO!
 	gadgets: { { id: string, unlocked: boolean } },
 	gadget: string, -- last picked
+	helpers: { { id: string, free: boolean } }, -- crew members you own (free = can come along)
+	helper: string, -- last picked ("" = nobody)
+	stars: number, -- wanted stars (4: Ron awake, 5: alarm starts at 1)
 	locks: { [string]: number }, -- locked door id -> hits needed
 	keycard: boolean, -- the keycard lies on Steve's desk
 	pizza: boolean,
@@ -60,7 +63,9 @@ export type HeistResult = {
 -- kind "income": amounts { [businessId] = $ } earned since the last one (only a visual)
 -- kind "level": id, level, tier, tierUp (a business got a level after you bought it)
 -- kind "gear": id, level
--- kind "away": cash, rep, seconds (earned while you were offline)
+-- kind "welcome": cash, rep, seconds, jobs { { Member, Text, Cash, Trophy } } (the welcome card)
+-- kind "collected": cash (you pressed COLLECT)
+-- kind "joined": id (a crew member joined you)
 export type CityEvent = { [string]: any }
 
 return {}

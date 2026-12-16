@@ -13,6 +13,8 @@ local Shared = ReplicatedStorage.Shared
 local HeistConfig = require(Shared.Config.Heist)
 local Gadgets = require(Shared.Config.Gadgets)
 local HeistRules = require(Shared.HeistRules)
+local CrewConfig = require(Shared.Config.Crew)
+local CrewRules = require(Shared.CrewRules)
 
 local UI = require(script.Parent.Parent.Util.UI)
 local Panel = require(script.Parent.Parent.Util.Panel)
@@ -149,10 +151,13 @@ export type CardData = {
 	night: { id: string, name: string, text: string },
 	gadgets: { { id: string, unlocked: boolean } },
 	gadget: string,
+	helpers: { { id: string, free: boolean } },
+	helper: string,
+	stars: number,
 }
 
 export type Card = {
-	open: (data: CardData, onGo: (gadget: string) -> ()) -> (),
+	open: (data: CardData, onGo: (gadget: string, helper: string) -> ()) -> (),
 	close: () -> (),
 }
 
@@ -170,7 +175,7 @@ function HeistUI.card(): Card
 	local frame = UI.new("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(600, 340),
+		Size = UDim2.fromOffset(600, 450),
 		BackgroundColor3 = Color3.fromRGB(35, 28, 50),
 		Parent = gui,
 	}, { UI.corner(24), UI.stroke(Color3.fromRGB(255, 190, 60), 4) })
@@ -218,6 +223,37 @@ function HeistUI.card(): Card
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
+	local starsLabel = UI.label({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -20, 0, 10),
+		Size = UDim2.fromOffset(200, 22),
+		Text = "",
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextColor3 = Color3.fromRGB(255, 120, 110),
+		Font = Enum.Font.FredokaOne,
+		Parent = frame,
+	})
+	UI.label({
+		Position = UDim2.fromOffset(20, 252),
+		Size = UDim2.new(1, -40, 0, 20),
+		Text = "BRING A HELPER",
+		TextColor3 = Color3.fromRGB(200, 190, 230),
+		Font = Enum.Font.FredokaOne,
+		Parent = frame,
+	})
+	local helperRow = UI.new("Frame", {
+		Position = UDim2.fromOffset(20, 276),
+		Size = UDim2.new(1, -40, 0, 74),
+		BackgroundTransparency = 1,
+		Parent = frame,
+	}, {
+		UI.new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			Padding = UDim.new(0, 10),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
 	local go = Panel.button({
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -12),
@@ -226,8 +262,10 @@ function HeistUI.card(): Card
 	}, Color3.fromRGB(90, 220, 90), Color3.fromRGB(20, 90, 20), "GO!")
 
 	local chosen = Gadgets.Default
-	local goHandler: ((gadget: string) -> ())? = nil
+	local chosenHelper = ""
+	local goHandler: ((gadget: string, helper: string) -> ())? = nil
 	local tileButtons: { [string]: TextButton } = {}
+	local helperButtons: { [string]: TextButton } = {}
 
 	local function paint()
 		for id, b in tileButtons do
@@ -239,6 +277,72 @@ function HeistUI.card(): Card
 				stroke.Thickness = if id == chosen then 5 else 2
 			end
 		end
+		for id, b in helperButtons do
+			local stroke = b:FindFirstChildOfClass("UIStroke")
+			if stroke then
+				stroke.Color = if id == chosenHelper
+					then Color3.fromRGB(255, 220, 60)
+					else Color3.fromRGB(20, 20, 25)
+				stroke.Thickness = if id == chosenHelper then 5 else 2
+			end
+		end
+	end
+
+	-- One tile per crew member you own (+ "Nobody"). Busy ones (on a job, running a place) are grey.
+	local function helperTiles(data: CardData)
+		for _, b in helperButtons do
+			b:Destroy()
+		end
+		table.clear(helperButtons)
+		chosenHelper = ""
+		local list: { { id: string, free: boolean } } = { { id = "", free = true } }
+		for _, h in data.helpers do
+			table.insert(list, h)
+			if h.free and h.id == data.helper then
+				chosenHelper = h.id
+			end
+		end
+		for i, h in list do
+			local m = if h.id ~= "" then CrewRules.member(CrewConfig, h.id) else nil
+			local color = if m then UI.rgb(m.color) else Color3.fromRGB(235, 230, 245)
+			local b = UI.new("TextButton", {
+				LayoutOrder = i,
+				Size = UDim2.fromOffset(if m then 200 else 120, 74),
+				BackgroundColor3 = if h.free
+					then color:Lerp(Color3.new(1, 1, 1), 0.55)
+					else Color3.fromRGB(110, 105, 120),
+				AutoButtonColor = h.free,
+				Text = "",
+				Parent = helperRow,
+			}, { UI.corner(14), UI.stroke(Color3.fromRGB(20, 20, 25), 2) })
+			UI.label({
+				Position = UDim2.fromOffset(6, 4),
+				Size = UDim2.new(1, -12, 0, 30),
+				Text = if m then m.icon .. "  " .. m.name else "🙅  Nobody",
+				TextColor3 = Color3.fromRGB(50, 35, 30),
+				Font = Enum.Font.FredokaOne,
+				Parent = b,
+			})
+			UI.label({
+				Position = UDim2.fromOffset(8, 34),
+				Size = UDim2.new(1, -16, 1, -38),
+				Text = if not m then "Go alone" elseif h.free then m.heistText else "Busy right now",
+				TextColor3 = if h.free then Color3.fromRGB(80, 60, 55) else Color3.new(1, 1, 1),
+				TextWrapped = true,
+				Font = Enum.Font.FredokaOne,
+				Parent = b,
+			})
+			b.Activated:Connect(function()
+				if h.free then
+					chosenHelper = h.id
+					Sound.play("Click")
+					paint()
+				else
+					Sound.play("Denied")
+				end
+			end)
+			helperButtons[h.id] = b
+		end
 	end
 
 	go.Activated:Connect(function()
@@ -247,15 +351,25 @@ function HeistUI.card(): Card
 		gui.Enabled = false
 		Sound.play("Click")
 		if h then
-			h(chosen)
+			h(chosen, chosenHelper)
 		end
 	end)
 
 	local card: Card
 	card = {
-		open = function(data: CardData, onGo: (gadget: string) -> ())
+		open = function(data: CardData, onGo: (gadget: string, helper: string) -> ())
 			nightName.Text = data.night.name
 			nightText.Text = data.night.text
+			local stars = data.stars or 0
+			starsLabel.Text = if stars > 0
+				then "WANTED " .. string.rep("★", stars) .. string.rep("☆", CrewConfig.Wanted.Max - stars)
+				else ""
+			if stars >= CrewConfig.Wanted.AlarmStartAt then
+				nightText.Text ..= "  🚨 Alarm starts at 1!"
+			elseif stars >= CrewConfig.Wanted.RonAwakeAt then
+				nightText.Text ..= "  👀 Big Ron is awake!"
+			end
+			helperTiles(data)
 			for _, b in tileButtons do
 				b:Destroy()
 			end

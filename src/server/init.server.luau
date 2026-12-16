@@ -11,12 +11,14 @@ local Data = require(Services.Data)
 local City = require(Services.City)
 local Heist = require(Services.Heist)
 local Economy = require(Services.Economy)
+local Crew = require(Services.Crew)
 local Admin = require(Services.Admin)
 
 Remotes.setup()
 City.build()
 Heist.setup()
 Economy.setup()
+Crew.setup()
 Admin.setup()
 
 local function onPlayerAdded(player: Player)
@@ -37,6 +39,7 @@ local function onPlayerAdded(player: Player)
 	Economy.join(player)
 	City.sendHome(player)
 	player:SetAttribute("Loaded", true)
+	Crew.join(player)
 end
 
 local function onPlayerRemoving(player: Player)

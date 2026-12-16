@@ -19,11 +19,12 @@ local GuardsConfig = require(Config.Guards)
 local CityConfig = require(Config.City)
 local Nights = require(Config.Nights)
 local Gadgets = require(Config.Gadgets)
+local CrewConfig = require(Config.Crew)
+local CrewRules = require(Shared.CrewRules)
 local HeistRules = require(Shared.HeistRules)
 local GuardBrain = require(Shared.GuardBrain)
 local SecurityCam = require(Shared.SecurityCam)
 local BankGeo = require(Shared.BankGeo)
-local Idle = require(Shared.Idle)
 local Remotes = require(Shared.Remotes)
 local Types = require(Shared.Types)
 
@@ -67,6 +68,9 @@ type Run = {
 	cams: { SecurityCam.Cam },
 	gadget: string?,
 	gadgetUsed: boolean,
+	helper: string?, -- the crew member on this heist
+	stars: number, -- wanted stars at the start
+
 	disguiseUntil: number,
 	skateUntil: number,
 	introUntil: number, -- the van is still arriving: you can't move and nobody sees you
@@ -359,6 +363,9 @@ local function finish(run: Run, reason: string)
 		data.Heists.Best = math.max(data.Heists.Best, payout.total)
 		data.Cash += payout.total
 		data.Rep += rep
+		data.Stars, data.StarsAt =
+			CrewRules.addStar(CrewConfig.Wanted, data.Stars, data.StarsAt, os.time(), data.Heists.Done)
+		player:SetAttribute("Stars", CrewRules.stars(CrewConfig.Wanted, data.Stars, data.StarsAt, os.time()))
 		player:SetAttribute("Cash", data.Cash)
 		player:SetAttribute("Rep", data.Rep)
 		Data.save(player)
@@ -665,7 +672,25 @@ local function tick(run: Run, dt: number)
 	remote(Remotes.Names.HeistTick):FireClient(run.player, payload)
 end
 
-local function begin(run: Run, gadget: unknown?)
+-- The crew member on this heist: the one picked on the card, else the last one (AGAIN), if they
+-- are yours and free. Bosse adds slots, Mimmi lets you see guards through walls (client).
+local function pickHelper(run: Run, data: any, helper: unknown?)
+	local want = if typeof(helper) == "string" then helper else data.Helper
+	local m = CrewRules.member(CrewConfig, want)
+	local d = m and data.Crew[want]
+	if not m or not d or not d.Owned or d.Task ~= "" then
+		if typeof(helper) == "string" then
+			data.Helper = ""
+		end
+		return
+	end
+	data.Helper = m.id
+	run.helper = m.id
+	run.capacity += m.extraSlots
+	event(run, { kind = "helper", id = m.id, capacity = run.capacity, xray = m.xray })
+end
+
+local function begin(run: Run, gadget: unknown?, helper: unknown?)
 	if run.ended or run.ready then
 		return
 	end
@@ -681,8 +706,13 @@ local function begin(run: Run, gadget: unknown?)
 		else
 			run.gadget = Gadgets.Default
 		end
+		pickHelper(run, data, helper)
 	end
 	run.player:SetAttribute("HeistGadget", run.gadget or "")
+	-- 5 wanted stars: the alarm is already ringing a little
+	if not run.first and run.stars >= CrewConfig.Wanted.AlarmStartAt then
+		setAlarm(run, CrewConfig.Wanted.AlarmStart)
+	end
 	local start = Bank.Start
 	run.introUntil = run.elapsed + HeistConfig.IntroSeconds
 	run.alarmClock = -HeistConfig.IntroSeconds -- the alarm clock starts when you can move
@@ -732,7 +762,8 @@ function Heist.start(player: Player, again: boolean?)
 	end
 	slotsUsed[slot] = true
 	local first = data.Heists.Done == 0
-	local income = Idle.incomePerMinute(CityConfig, data.Businesses :: any)
+	local income = CrewRules.incomePerMinute(CityConfig, CrewConfig, data.Businesses :: any, data.Crew :: any)
+	local stars = if first then 0 else CrewRules.stars(CrewConfig.Wanted, data.Stars, data.StarsAt, os.time())
 	local k = HeistRules.heistValue(HeistConfig, income)
 	local origin = Vector3.new(HeistConfig.SlotBaseX + slot * HeistConfig.SlotSpacing, 0, 0)
 
@@ -742,7 +773,7 @@ function Heist.start(player: Player, again: boolean?)
 	for _, def in GuardsConfig.Roster do
 		if not first or table.find(GuardsConfig.FirstHeistRoster, def.id) then
 			local g = GuardBrain.new(def)
-			if night.ronAwake and def.wakeAtAlarm then
+			if (night.ronAwake or stars >= CrewConfig.Wanted.RonAwakeAt) and def.wakeAtAlarm then
 				GuardBrain.wake(g)
 			end
 			local pizzaPost = if night.pizzaSeconds then GuardsConfig.PizzaPosts[def.id] else nil
@@ -795,6 +826,8 @@ function Heist.start(player: Player, again: boolean?)
 		cams = cams,
 		gadget = nil,
 		gadgetUsed = false,
+		helper = nil,
+		stars = stars,
 		disguiseUntil = 0,
 		skateUntil = 0,
 		introUntil = 0,
@@ -840,6 +873,13 @@ function Heist.start(player: Player, again: boolean?)
 	for _, def in Gadgets.List do
 		table.insert(gadgets, { id = def.id, unlocked = data.Rep >= def.rep })
 	end
+	local helpers = {}
+	for _, m in CrewConfig.Members do
+		local d = (data.Crew :: any)[m.id]
+		if d and d.Owned then
+			table.insert(helpers, { id = m.id, free = d.Task == "" })
+		end
+	end
 	local camViews = {}
 	for _, cam in cams do
 		table.insert(camViews, { id = cam.id, x = cam.x, z = cam.z })
@@ -857,6 +897,9 @@ function Heist.start(player: Player, again: boolean?)
 		card = card,
 		gadgets = gadgets,
 		gadget = data.Gadget,
+		helpers = helpers,
+		helper = data.Helper,
+		stars = stars,
 		locks = lockList,
 		keycard = run.keycard == "desk",
 		pizza = night.pizzaSeconds ~= nil,
@@ -1235,12 +1278,14 @@ function Heist.setup()
 	City.onVanTouched(function(player)
 		tryStart(player, false)
 	end)
-	remote(Remotes.Names.HeistReady).OnServerEvent:Connect(function(player, id: unknown, gadget: unknown)
-		local run = runs[player]
-		if run and allowReady(player) and id == run.id then
-			begin(run, gadget)
+	remote(Remotes.Names.HeistReady).OnServerEvent:Connect(
+		function(player, id: unknown, gadget: unknown, helper: unknown)
+			local run = runs[player]
+			if run and allowReady(player) and id == run.id then
+				begin(run, gadget, helper)
+			end
 		end
-	end)
+	)
 	remote(Remotes.Names.HeistHide).OnServerEvent:Connect(function(player)
 		if allowHide(player) then
 			hide(player)

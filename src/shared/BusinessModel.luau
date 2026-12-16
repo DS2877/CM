@@ -18,20 +18,20 @@ export type Style = {
 BusinessModel.Styles = {
 	HotDog = {
 		sign = "HOT DOGS",
-		body = Color3.fromRGB(236, 214, 168),
-		accent = Color3.fromRGB(225, 70, 55),
+		body = Color3.fromRGB(255, 222, 120),
+		accent = Color3.fromRGB(245, 70, 60),
 		material = Enum.Material.Brick,
 	},
 	Laundry = {
 		sign = "LAUNDRY",
-		body = Color3.fromRGB(168, 198, 214),
-		accent = Color3.fromRGB(60, 150, 225),
+		body = Color3.fromRGB(140, 230, 205),
+		accent = Color3.fromRGB(40, 140, 245),
 		material = Enum.Material.Concrete,
 	},
 	Arcade = {
 		sign = "ARCADE",
-		body = Color3.fromRGB(96, 72, 132),
-		accent = Color3.fromRGB(250, 90, 190),
+		body = Color3.fromRGB(125, 90, 225),
+		accent = Color3.fromRGB(255, 90, 200),
 		material = Enum.Material.Brick,
 	},
 } :: { [string]: Style }

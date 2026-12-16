@@ -61,6 +61,7 @@ export type Handle = {
 	update: (snaps: { { any } }, cams: { { any } }?) -> (),
 	render: () -> (),
 	positionOf: (id: string) -> Vector3?,
+	setXray: (on: boolean) -> (), -- Mimmi: guards glow through walls
 	destroy: () -> (),
 }
 
@@ -386,6 +387,32 @@ function GuardView.create(
 					cv.cooling = c[4] == 1
 					cv.blind = c[5] == 1
 					cv.recv = now
+				end
+			end
+		end,
+		setXray = function(on: boolean)
+			for id, v in views do
+				local old = v.model:FindFirstChild("Xray")
+				if old then
+					old:Destroy()
+				end
+				if on then
+					local def = nil
+					for _, d in defs do
+						if d.id == id then
+							def = d
+						end
+					end
+					local color = if def then rgb(def.color) else Color3.new(1, 1, 1)
+					local hl = Instance.new("Highlight")
+					hl.Name = "Xray"
+					hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+					hl.FillColor = color:Lerp(Color3.new(1, 1, 1), 0.3)
+					hl.FillTransparency = 0.65
+					hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+					hl.OutlineTransparency = 0.1
+					hl.Adornee = v.model
+					hl.Parent = v.model
 				end
 			end
 		end,
