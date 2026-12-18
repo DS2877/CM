@@ -90,6 +90,11 @@ function CityHUD.busy(): boolean
 	return blocked or player:GetAttribute("InHeist") == true
 end
 
+-- The top row (Cash, Rep, …), for things placed under it.
+function CityHUD.topRow(): Frame?
+	return topRowRef
+end
+
 -- A round-ended button in the top row (hidden during heists), e.g. CREW.
 function CityHUD.addTopButton(text: string, color: Color3, width: number, order: number): TextButton
 	local row = topRowRef

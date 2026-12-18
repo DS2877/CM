@@ -50,6 +50,8 @@ function Economy.sync(player: Player)
 	player:SetAttribute("Cash", data.Cash)
 	player:SetAttribute("Rep", data.Rep)
 	player:SetAttribute("HeistsDone", data.Heists.Done)
+	player:SetAttribute("Trophies", Heist.trophyList(data))
+	player:SetAttribute("TutorialStep", data.TutorialStep)
 	for _, id in BUSINESSES do
 		player:SetAttribute("Biz_" .. id, (data.Businesses :: any)[id] or 0)
 	end
@@ -245,6 +247,22 @@ function Economy.setup()
 	Remotes.get(Remotes.Names.BuyGear).OnServerEvent:Connect(function(player, kind: unknown)
 		if allowGear(player) then
 			buyGear(player, kind)
+		end
+	end)
+	-- The tutorial only ever moves forward (Controllers/GoalUI tells us what you've seen)
+	local allowTutorial = RateLimit.new(limit.rate, limit.burst)
+	Remotes.get(Remotes.Names.Tutorial).OnServerEvent:Connect(function(player, step: unknown)
+		local data = Data.get(player)
+		if
+			data
+			and allowTutorial(player)
+			and typeof(step) == "number"
+			and step % 1 == 0
+			and step > data.TutorialStep
+			and step <= CityConfig.TutorialSteps
+		then
+			data.TutorialStep = step
+			player:SetAttribute("TutorialStep", step)
 		end
 	end)
 	local allowCollect = RateLimit.new(limit.rate, limit.burst)

@@ -24,6 +24,7 @@ local City = {
 
 	BossRep = 150,
 	BossLevel = 5, -- all three businesses at this level
+	PercentBeforeBoss = 90, -- "N % yours": all places at level 10 = 90 %, beating Frank = 100 %
 
 	-- The district (DESIGN.md §3): a square in the middle, a ring road around it and one block per
 	-- player on the outside, two on each side, all facing the square. Built by the server.
@@ -51,6 +52,11 @@ local City = {
 	LookLevels = { 1, 4, 7, 10 },
 	IncomeTickSeconds = 1, -- the server adds income this often
 	BillSeconds = 5, -- bills fly from each business to your cash this often (only a visual)
+	-- First ten minutes (DESIGN.md §5): a brand-new player is in the bank this many seconds after
+	-- joining. Tutorial steps in the city: 1 = saw the "whole city" fly-over.
+	FirstHeistDelay = 2,
+	TutorialSteps = 1,
+	GoalArrowSeconds = 8, -- tapping the goal line shows an arrow over the goal this long
 	WalkSpeed = 16,
 	JumpHeight = 7.2, -- Roblox default, restored after a heist (no jumping during heists)
 }

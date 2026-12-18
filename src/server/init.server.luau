@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local CityConfig = require(ReplicatedStorage.Shared.Config.City)
 local Services = script.Services
 
 local Data = require(Services.Data)
@@ -40,6 +41,15 @@ local function onPlayerAdded(player: Player)
 	City.sendHome(player)
 	player:SetAttribute("Loaded", true)
 	Crew.join(player)
+	-- A brand-new player is in the bank within seconds (DESIGN.md §5), no button needed
+	if data.Heists.Done == 0 then
+		local character = player.Character or player.CharacterAdded:Wait()
+		character:WaitForChild("HumanoidRootPart", 10)
+		task.wait(CityConfig.FirstHeistDelay)
+		if player.Parent == Players and not Heist.isInHeist(player) then
+			Heist.start(player, false)
+		end
+	end
 end
 
 local function onPlayerRemoving(player: Player)

@@ -58,6 +58,7 @@ export type HeistResult = {
 	k: number,
 	police: boolean,
 	reason: string, -- "drive" | "police" | "left"
+	trophies: { string }, -- dream loot kinds that are new in your trophy room
 }
 
 -- kind "income": amounts { [businessId] = $ } earned since the last one (only a visual)

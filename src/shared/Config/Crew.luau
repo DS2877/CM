@@ -13,6 +13,7 @@ export type Member = {
 	unlockHeists: number, -- heists done before they join
 	unlockRep: number, -- Rep needed before they join
 	heistText: string, -- what they do on a heist with you
+	quote: string, -- what they say when they join
 	extraSlots: number, -- on a heist: you carry this many more slots
 	xray: boolean, -- on a heist: you see guards through walls
 }
@@ -37,6 +38,7 @@ local Crew = {
 			unlockHeists = 1,
 			unlockRep = 0,
 			heistText = "Big and kind. You carry 2 more slots.",
+			quote = "I can cook. Sort of.",
 			extraSlots = 2,
 			xray = false,
 		},
@@ -51,6 +53,7 @@ local Crew = {
 			unlockHeists = 0,
 			unlockRep = 40,
 			heistText = "Small and quick. You see guards through walls.",
+			quote = "I'm small. Nobody ever sees me coming.",
 			extraSlots = 0,
 			xray = true,
 		},

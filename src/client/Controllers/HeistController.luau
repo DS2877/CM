@@ -66,6 +66,9 @@ type Current = {
 	flying: boolean, -- caught: you're flying into the dumpster (your character is hidden)
 	introStart: number?, -- the van is rolling up (os.clock() it started)
 	inVan: boolean, -- you're still inside the van (your character is hidden)
+	coach: string?, -- first heist only: the tutorial step (DESIGN.md §5)
+	coachAt: number, -- os.clock() the step started
+	coachThrow: boolean, -- the THROW tip was shown
 }
 
 local current: Current? = nil
@@ -170,6 +173,51 @@ local function noiseRing(c: Current, x: number, z: number, radius: number, color
 		radius,
 		color or Color3.fromRGB(140, 220, 255)
 	)
+end
+
+-- A big bouncing arrow over a spot in the bank (the first heist's coach)
+local arrowPart: Part? = nil
+local function pointAt(pos: Vector3?)
+	if not pos then
+		if arrowPart then
+			arrowPart.Parent = nil
+		end
+		return
+	end
+	local a = arrowPart
+	if not a then
+		local p = Instance.new("Part")
+		p.Name = "CoachArrow"
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Transparency = 1
+		p.Size = Vector3.new(1, 1, 1)
+		local gui = Instance.new("BillboardGui")
+		gui.Size = UDim2.fromScale(5, 5)
+		gui.AlwaysOnTop = true
+		gui.LightInfluence = 0
+		gui.Parent = p
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.Size = UDim2.fromScale(1, 1)
+		l.Text = "▼"
+		l.TextScaled = true
+		l.Font = Enum.Font.GothamBlack
+		l.TextColor3 = Color3.fromRGB(255, 220, 50)
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = 4
+		stroke.Color = Color3.fromRGB(120, 60, 0)
+		stroke.Parent = l
+		l.Parent = gui
+		arrowPart = p
+		a = p
+	end
+	if a then
+		a.Position = pos + Vector3.new(0, 7 + math.sin(os.clock() * 6) * 0.8, 0)
+		a.Parent = workspace
+	end
 end
 
 local function setHint(text: string, seconds: number?)
@@ -362,6 +410,76 @@ end
 
 -- What the big button does here, most important first: come out of hiding, tap the lock you're
 -- picking, the van, a locked door, the keycard, loot, a hiding spot.
+-- The first heist's coach (DESIGN.md §5): one short line at a time and an arrow.
+-- grab -> cone -> load -> more (the Golden Toilet) -> drive. THROW is taught when Gary spots you.
+local function isDream(kind: string): boolean
+	local def = Loot.Kinds[kind]
+	return def ~= nil and def.size == "Dream"
+end
+
+local function coachStep(c: Current)
+	local step = c.coach
+	if not step or c.introStart or c.flying then
+		pointAt(nil)
+		return
+	end
+	local now = os.clock()
+	local slots = stackSlots()
+	local vanBack = c.origin + Vector3.new(Bank.VanBack.x, 0, Bank.VanBack.z)
+	local function next(name: string, text: string)
+		c.coach = name
+		c.coachAt = now
+		setHint(text, 8)
+	end
+	if step == "grab" then
+		local root = rootPart()
+		local best, bestD = nil, math.huge
+		for _, it in c.items do
+			if it.state == "floor" and not isDream(it.kind) and root then
+				local pos = c.origin + Vector3.new(it.x, 0, it.z)
+				local d = (pos - root.Position).Magnitude
+				if d < bestD then
+					best, bestD = pos, d
+				end
+			end
+		end
+		pointAt(best)
+		if slots > 0 then
+			next("cone", "See Gary's cone on the floor? Stay out of it!")
+		end
+	elseif step == "cone" then
+		pointAt(nil)
+		if slots >= 3 or now - c.coachAt > 18 then
+			next("load", "Load the van! Only the van is safe.")
+		end
+	elseif step == "load" then
+		pointAt(if slots > 0 then vanBack else nil)
+		if c.van > 0 then
+			next("more", "One more? A Golden Toilet glows in the storage!")
+		end
+	elseif step == "more" then
+		local target = nil
+		local done = true
+		for _, it in c.items do
+			if isDream(it.kind) then
+				if it.state == "floor" then
+					target = c.origin + Vector3.new(it.x, 0, it.z)
+					done = false
+				elseif it.state ~= "van" then
+					target = vanBack -- it's on your back: bring it to the van
+					done = false
+				end
+			end
+		end
+		pointAt(target)
+		if done or now - c.coachAt > 75 then
+			next("drive", "Happy with the loot? DRIVE home!")
+		end
+	elseif step == "drive" then
+		pointAt(if slots == 0 then vanBack else nil)
+	end
+end
+
 local function evaluateAction(c: Current)
 	local x, z = localPos(c)
 	if not x or not z then
@@ -441,6 +559,7 @@ end
 local function teardown()
 	local c = current
 	current = nil
+	pointAt(nil)
 	if c then
 		restoreLighting(c)
 		c.guards.destroy()
@@ -507,6 +626,9 @@ local function onBegin(data: any)
 		flying = false,
 		introStart = nil,
 		inVan = false,
+		coach = nil,
+		coachAt = 0,
+		coachThrow = false,
 	}
 	current = c
 	resultGui.Enabled = false
@@ -593,7 +715,9 @@ local function playIntro(c: Current)
 		c.inVan = false
 		hud.Enabled = true
 		if c.first then
-			setHint("Grab something shiny!", 7)
+			c.coach = "grab"
+			c.coachAt = os.clock()
+			setHint("Grab something shiny!", 9)
 		else
 			showBig(c.night.name, Color3.fromRGB(255, 210, 70), 1.6)
 			setHint(c.night.text, 5)
@@ -766,6 +890,15 @@ local function onEvent(e: any)
 	elseif kind == "spotted" then
 		Sound.play("Spotted")
 		Haptics.pulse("heavy")
+		if c.coach and not c.coachThrow and stackSlots() > 0 then
+			c.coachThrow = true
+			task.delay(0.4, function()
+				if current == c then
+					setHint("THROW something! Gary always saves the loot first.", 6)
+					UI.bump(throwButton, 0.2)
+				end
+			end)
+		end
 		-- hit-stop: the camera freezes for a beat, the edge flashes where he's coming from
 		c.freezeUntil = os.clock() + 0.15
 		showBig("!", Color3.fromRGB(255, 60, 60), 0.8)
@@ -946,6 +1079,13 @@ local function showResult(r: any)
 		table.insert(
 			rows,
 			{ "First heist bonus: +" .. Format.cash(r.minimumAdded), Color3.fromRGB(40, 140, 60) }
+		)
+	end
+	for _, kind in (r.trophies or {}) :: { string } do
+		local def = Loot.Kinds[kind]
+		table.insert(
+			rows,
+			{ "🏆 NEW TROPHY: " .. (if def then def.name else kind) .. "!", Color3.fromRGB(210, 130, 0) }
 		)
 	end
 	if r.reason == "left" then
@@ -1391,6 +1531,7 @@ function HeistController.start()
 		end
 		c.guards.render()
 		evaluateAction(c)
+		coachStep(c)
 		-- police: the screen edges pulse red and blue
 		if c.police then
 			local blue = math.floor(os.clock() * 4) % 2 == 0

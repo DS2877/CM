@@ -12,6 +12,7 @@ local LootStack = require(Controllers.LootStack)
 local AdminPanel = require(Controllers.AdminPanel)
 local DistrictUI = require(Controllers.DistrictUI)
 local CrewUI = require(Controllers.CrewUI)
+local GoalUI = require(Controllers.GoalUI)
 local Look = require(script.Util.Look)
 
 Look.apply("City")
@@ -28,4 +29,5 @@ end
 CityHUD.start()
 DistrictUI.start()
 CrewUI.start()
+GoalUI.start()
 AdminPanel.start()

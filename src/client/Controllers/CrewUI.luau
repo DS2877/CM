@@ -26,6 +26,15 @@ local CityHUD = require(script.Parent.CityHUD)
 
 local CrewUI = {}
 
+local openPanel: (() -> ())? = nil
+
+-- Open the crew panel (the goal line uses this).
+function CrewUI.open()
+	if openPanel then
+		openPanel()
+	end
+end
+
 local player = Players.LocalPlayer
 
 local PLACES = {
@@ -344,6 +353,9 @@ function CrewUI.start()
 			end
 		end
 	end
+	openPanel = function()
+		panel.setOpen(true)
+	end
 	panel.onOpen = function()
 		for _, r in refreshers do
 			r()
@@ -587,7 +599,8 @@ function CrewUI.start()
 		clearList()
 		showing = "joined"
 		title.Text = string.upper(m.name) .. " JOINED YOUR CREW!"
-		line(m.icon .. "  " .. m.heistText)
+		line(m.icon .. '  "' .. m.quote .. '"', nil, UI.rgb(m.color):Lerp(Color3.new(0, 0, 0), 0.35))
+		line("🎒 On a heist: " .. m.heistText)
 		line("🏪 Let them run one of your places: it earns 50 % more, even when you're away.")
 		line("🧳 Or send them on a job. Jobs never fail, and the stories are silly.")
 		line("👥 Open CREW at the top to give them something to do.", nil, Color3.fromRGB(60, 120, 200))

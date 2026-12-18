@@ -22,6 +22,7 @@ Remotes.Names = {
 	BuyGear = "BuyGear", -- (kind: string) buy the next step of Backpack or Sneakers
 	Collect = "Collect", -- () take everything on the welcome card
 	CrewTask = "CrewTask", -- (member: string, task: string, target: string?) "Business" | "Job" | "Free"
+	Tutorial = "Tutorial", -- (step: number) the tutorial step you've reached (only moves forward)
 	AdminAction = "AdminAction", -- (action: string, arg: any) admins only, re-checked on the server
 	-- server -> client
 	HeistBegin = "HeistBegin", -- (Types.HeistBegin) build the bank

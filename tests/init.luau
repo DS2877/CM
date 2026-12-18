@@ -11,6 +11,7 @@ local suites = {
 	{ name = "Idle", run = require("./Idle.spec") },
 	{ name = "District", run = require("./District.spec") },
 	{ name = "Crew", run = require("./Crew.spec") },
+	{ name = "Goals", run = require("./Goals.spec") },
 	{ name = "Simulate", run = require("./Simulate.spec") },
 }
 

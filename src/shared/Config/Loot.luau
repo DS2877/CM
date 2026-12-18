@@ -17,6 +17,7 @@ export type Kind = {
 	size: string, -- key in Sizes
 	parts: { PartSpec },
 	glow: boolean?,
+	icon: string?, -- dream loot: emoji in the trophy room
 }
 
 local Sizes: { [string]: Size } = {
@@ -237,6 +238,20 @@ local DreamColors: { [string]: { number } } = {
 	DiamondPlunger = { 170, 240, 255 },
 	LastSock = { 255, 120, 120 },
 }
+local DreamIcons = {
+	GoldenToilet = "🚽",
+	HauntedGnome = "👻",
+	BiggestDonut = "🍩",
+	SuspiciousDuck = "🦆",
+	RubberChicken = "🐔",
+	MoonCheese = "🧀",
+	DiscoSkull = "💀",
+	InvisiblePainting = "🖼️",
+	SecretRecipe = "📜",
+	AngryCactus = "🌵",
+	DiamondPlunger = "💎",
+	LastSock = "🧦",
+}
 local DreamOrder = {
 	"GoldenToilet",
 	"HauntedGnome",
@@ -254,6 +269,7 @@ local DreamOrder = {
 for _, id in DreamOrder do
 	Kinds[id] = {
 		name = DreamNames[id],
+		icon = DreamIcons[id],
 		size = "Dream",
 		glow = true,
 		parts = {

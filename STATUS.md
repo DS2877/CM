@@ -1,6 +1,6 @@
 # STATUS – City of Thieves
 
-Senast uppdaterad: 16 dec 2026. Aktuell fas: **M4 – borta (publicerad 16 dec). Väntar på Philips test: "Stäng spelet i en timme och få rätt belopp" (DESIGN.md §8).**
+Senast uppdaterad: 16 dec 2026. Aktuell fas: **M5 – hela bågen (del 1 publicerad 18 dec: första tio minuterna, nästa mål, troférummet). Frank kommer i del 2.** Gate: "En ny spelare når Bosse utan hjälp".
 
 Philip testade M1: spelet fungerar och konceptet är bra, men det behövs mycket mer för att det ska bli kul. Därför M2 nu.
 
@@ -141,6 +141,27 @@ Allt nytt gäller från **andra kuppen**. Första kuppen är fortfarande den sn�
 | Fresh Floor Wax: du glider genom att rörelsen tar fart och bromsar långsamt i hallen. Vakterna vänder långsamt och springer 20 % långsammare där. | Roblox gubbar glider inte på hal is av sig själva. |
 | Vakter har nycklar: deras vägar går genom låsta dörrar, men stängda dörrar blockerar sikt, kast och GRAB. | Vakterna ska aldrig fastna. |
 | Fake Mustache slutar fungera om du bär mer än 2 platser (den sitter kvar men lurar ingen). Har du för mycket när du trycker sparas prylen. | Designen: "så länge du bär högst 2 platser". |
+
+## M5 – Hela bågen
+
+Philip sa "fortsätt och gör spelet perfekt". M4-testet är inte rapporterat.
+
+| Del | Status | Hur det testas |
+|---|---|---|
+| Direkt in i banken | Klar | En helt ny spelare (0 kupper) skickas in i första kuppen 2 s efter att ha gått med, utan att trycka på något (designen: "i banken efter 10 sekunder"). |
+| Guiden i första kuppen | Klar | En rad i taget och en stor gul studsande pil: **"Grab something shiny!"** (pilen över närmaste byte) → **"See Gary's cone on the floor? Stay out of it!"** → **"Load the van! Only the van is safe."** (pilen vid bilen) → **"One more? A Golden Toilet glows in the storage!"** (pilen över toaletten) → **"Happy with the loot? DRIVE home!"**. Ser Gary dig med något på ryggen: **"THROW something! Gary always saves the loot first."** och THROW-knappen studsar. |
+| Nästa mål | Klar | En rad under pengarna, alltid ett mål: "Hot Dog Stand: $60 to go", "Buy the Hot Dog Stand!" (grön när du kan), "Put Bosse in your Hot Dog Stand (CREW)", "10 Rep to Mimmi", "20 Rep to the Laundry", "50 Rep to Frank", "Frank the Hot Dog Baron is waiting!". Tryck på raden: en stor gul pil visas över stället (eller bilen) i 8 s, eller så öppnas gängpanelen. Under de tre första kupperna visas pilen av sig själv när målet går att göra. |
+| Bosse säger hej | Klar | Kortet när någon går med visar en replik: Bosse "I can cook. Sort of.", Mimmi "I'm small. Nobody ever sees me coming." |
+| Flygturen | Klar | Första gången någon i gänget sköter ett av dina ställen lyfter kameran högt över hela staden: **"THE CITY IS 3 % YOURS"** och "Frank the Hot Dog Baron owns the rest. For now." Sedan tillbaka. Visas en gång (sparas). |
+| Troférummet | Klar | **🏆** uppe i raden. 12 rutor, en per drömbyte. De du har snurrar i 3D med namn och emoji, de andra visar "?". Det första drömbytet av varje sort som du kör hem i bilen blir din trofé (även om polisen tar halva bilen). Resultatkortet visar **"🏆 NEW TROPHY: Golden Toilet!"**. Jobb kan också ge troféer (M4). |
+| Frank, slutscenen, HARBOR | Kommer | Del 2. |
+
+### Så testar du M5 del 1 på iPhone (gate: "En ny spelare når Bosse utan hjälp")
+
+1. ⚙️ **Reset save** och gå med igen (eller låt någon som aldrig spelat prova). Du ska hamna i banken direkt.
+2. Följ raderna och pilen. Ta Golden Toilet och kör hem: resultatkortet visar den nya trofén.
+3. Bosse går med. Följ målraden: köp korvståndet (tryck på raden för pilen), sätt Bosse där (raden öppnar CREW), se flygturen.
+4. Öppna 🏆 och se toaletten snurra.
 
 ## M4 – Borta
 

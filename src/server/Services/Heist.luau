@@ -357,7 +357,20 @@ local function finish(run: Run, reason: string)
 	local payout = HeistRules.payout(HeistConfig, run.k, vanLoaded(run), police, run.first, run.closeCall)
 	local rep = HeistRules.rep(HeistConfig, run.chased)
 	local data = Data.get(player)
+	local trophies: { string } = {}
 	if data and run.id > data.Heists.LastId then
+		-- the first of each dream loot in the van goes to your trophy room
+		for _, v in run.van do
+			local kind = run.items[v.id].kind
+			local def = Loot.Kinds[kind]
+			if def and def.size == "Dream" and not data.Trophies[kind] then
+				data.Trophies[kind] = true
+				table.insert(trophies, kind)
+			end
+		end
+		if #trophies > 0 then
+			player:SetAttribute("Trophies", Heist.trophyList(data))
+		end
 		data.Heists.LastId = run.id
 		data.Heists.Done += 1
 		data.Heists.Best = math.max(data.Heists.Best, payout.total)
@@ -395,6 +408,7 @@ local function finish(run: Run, reason: string)
 		k = run.k,
 		police = police,
 		reason = reason,
+		trophies = trophies,
 	}
 	remote(Remotes.Names.HeistResult):FireClient(player, result)
 	local root = rootPart(player)
@@ -1209,6 +1223,17 @@ function Heist.onLeave(player: Player)
 			cleanup(run)
 		end
 	end
+end
+
+-- Your trophies as "Kind,Kind" for the trophy panel (attribute Trophies).
+function Heist.trophyList(data: any): string
+	local list = {}
+	for _, id in Loot.DreamOrder do
+		if data.Trophies[id] then
+			table.insert(list, id)
+		end
+	end
+	return table.concat(list, ",")
 end
 
 function Heist.isInHeist(player: Player): boolean
