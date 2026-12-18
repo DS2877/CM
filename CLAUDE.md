@@ -35,7 +35,7 @@ The repo used to be Carrot Market. The old game is archived in git history at co
 
 ## Layout
 - `src/shared` → ReplicatedStorage.Shared
-  - `Config/` Heist, Loot, Bank, Guards, Nights, Gadgets, City, Crew (members, jobs, reports, wanted stars), Save, Admin, Assets, Audio
+  - `Config/` Heist, Loot, Bank, Guards (incl. Frank), Nights (incl. the boss night), Gadgets, City, Crew (members, jobs, reports, wanted stars), Save, Admin, Assets, Audio
   - Pure logic (no Roblox APIs, tested with Lune): `HeistRules`, `GuardBrain`, `SecurityCam`, `BankGeo`, `Idle`, `Format`, `DistrictGeo` (plots around the square), `Economy` (next price, tiers), `CrewRules` (crew income, jobs, wanted stars), `Goals` (the next-goal line, % yours)
   - `Remotes`, `Types`, `VanModel`, `Decor`, `BusinessModel` and `CrewModel` (Roblox-only builders: the van; houses, lamps, trees, cars, road; a business by tier; a crew figure)
 - `src/server` → ServerScriptService.Server (Services: Data, City (square + 8 plots, one per player, Frank's turf sign / your flag, the harbor teaser), Heist (incl. Frank's boss heist), Economy (buying, income, Rep, offline, welcome card, boss win), Crew (members, tasks, jobs), Admin; Util/RateLimit; Packages/ProfileStore)
