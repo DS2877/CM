@@ -36,6 +36,7 @@ type PlotState = {
 	models: { [string]: Model }, -- business id -> model
 	levels: { [string]: number }, -- the levels the models show
 	crew: Folder?, -- the crew standing on the block
+	turf: Model?, -- Frank's sign on the corner, or your flag once you've beaten him
 }
 local plots: { PlotState } = {}
 local plotOf: { [Player]: PlotState } = {}
@@ -245,6 +246,102 @@ local function buildCommons(rng: Random)
 	end
 end
 
+-- The next area: a harbor behind the skyline, closed for now (the boss scene ends on it).
+local function buildHarbor()
+	local H = CityConfig.Harbor
+	local hx, hz = H.x, H.z
+	local folder = Instance.new("Folder")
+	folder.Name = "Harbor"
+	folder.Parent = world
+	-- the sea and a wooden pier
+	local sea =
+		rect(folder, -400, 400, hz + 8, 400, -0.5, 0.6, Color3.fromRGB(60, 175, 255), Enum.Material.Glass)
+	sea.Transparency = 0.1
+	rect(
+		folder,
+		hx - 70,
+		hx + 70,
+		hz - 10,
+		hz + 14,
+		0,
+		1,
+		Color3.fromRGB(205, 150, 95),
+		Enum.Material.WoodPlanks
+	)
+	-- containers in toy colours
+	local boxes: { { x: number, color: Color3 } } = {
+		{ x = -50, color = Color3.fromRGB(245, 80, 70) },
+		{ x = -42, color = Color3.fromRGB(60, 150, 245) },
+		{ x = 42, color = Color3.fromRGB(90, 210, 110) },
+		{ x = 50, color = Color3.fromRGB(255, 200, 50) },
+	}
+	for _, b in boxes do
+		Decor.part(folder, Vector3.new(7, 6, 14), CFrame.new(hx + b.x, 4, hz), b.color, Enum.Material.Metal)
+	end
+	-- two cranes leaning over the water
+	for _, cx in { -22, 22 } do
+		local orange = Color3.fromRGB(255, 150, 40)
+		Decor.part(
+			folder,
+			Vector3.new(2.4, 34, 2.4),
+			CFrame.new(hx + cx, 18, hz + 4),
+			orange,
+			Enum.Material.Metal
+		)
+		Decor.trim(
+			folder,
+			Vector3.new(2, 2, 30),
+			CFrame.new(hx + cx, 34, hz + 14),
+			orange,
+			Enum.Material.Metal
+		)
+		Decor.trim(
+			folder,
+			Vector3.new(0.3, 12, 0.3),
+			CFrame.new(hx + cx, 27, hz + 26),
+			Color3.fromRGB(60, 60, 70)
+		)
+	end
+	-- two boats
+	for i, bx in { -60, 55 } do
+		local cf = CFrame.new(hx + bx, 0.6, hz + 40 + i * 14)
+		Decor.part(
+			folder,
+			Vector3.new(22, 4, 8),
+			cf * CFrame.new(0, 1.5, 0),
+			if i == 1 then Color3.fromRGB(240, 70, 70) else Color3.fromRGB(70, 120, 230),
+			Enum.Material.SmoothPlastic
+		)
+		Decor.trim(folder, Vector3.new(7, 4, 6), cf * CFrame.new(-4, 5.5, 0), Color3.fromRGB(255, 255, 255))
+		Decor.trim(folder, Vector3.new(2, 4, 2), cf * CFrame.new(-4, 9.5, 0), Color3.fromRGB(255, 200, 50))
+	end
+	-- the sign, facing the district
+	local board = Decor.part(
+		folder,
+		Vector3.new(30, 6, 0.8),
+		CFrame.new(hx, 8, hz - 8),
+		Color3.fromRGB(35, 30, 40),
+		Enum.Material.Wood
+	)
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		Decor.sign(
+			board,
+			face,
+			"⚓ HARBOR – COMING SOON",
+			Color3.fromRGB(120, 220, 255),
+			Enum.Font.LuckiestGuy
+		)
+	end
+	for _, x in { -13, 13 } do
+		Decor.trim(
+			folder,
+			Vector3.new(0.8, 5, 0.8),
+			CFrame.new(hx + x, 2.5, hz - 8),
+			Color3.fromRGB(60, 50, 45)
+		)
+	end
+end
+
 -- A fenced empty lot with a sign: nobody has this block yet.
 local function buildFree(state: PlotState)
 	local p = state.plot
@@ -293,11 +390,88 @@ local function buildBusiness(state: PlotState, id: string, level: number)
 	state.levels[id] = level
 end
 
+-- The corner of your block: Frank's sign until you beat him (DESIGN.md §5), then your flag.
+-- 4 parts either way. Named "Turf" so the client's end scene can find and topple it.
+local TURF_X = D.PlotWidth / 2 - 4
+local function buildTurf(state: PlotState, player: Player, yours: boolean)
+	local old = state.turf
+	if old then
+		old:Destroy()
+	end
+	local p = state.plot
+	local model = Instance.new("Model")
+	model.Name = "Turf"
+	model:SetAttribute("Yours", yours)
+	local base = facing(p, TURF_X, -D.SidewalkWidth + 3, 0.6)
+	local pole = Decor.part(
+		model,
+		Vector3.new(0.6, 14, 0.6),
+		base * CFrame.new(0, 7, 0),
+		Color3.fromRGB(240, 240, 250),
+		Enum.Material.Metal
+	)
+	pole.Name = "Pole"
+	Decor.trim(model, Vector3.new(2.4, 0.6, 2.4), base * CFrame.new(0, 0.3, 0), Color3.fromRGB(70, 75, 95))
+	if yours then
+		-- your flag: orange like your van, with your name, and a gold ball on top
+		local flag = Decor.trim(
+			model,
+			Vector3.new(6.5, 4, 0.2),
+			base * CFrame.new(-3.5, 11.6, 0),
+			Color3.fromRGB(255, 140, 40),
+			Enum.Material.Fabric
+		)
+		flag.Name = "Flag"
+		for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+			Decor.sign(
+				flag,
+				face,
+				"★ " .. player.DisplayName,
+				Color3.fromRGB(255, 250, 220),
+				nil,
+				Color3.fromRGB(150, 60, 20)
+			)
+		end
+		local ball = Decor.trim(
+			model,
+			Vector3.new(1.2, 1.2, 1.2),
+			base * CFrame.new(0, 14.4, 0),
+			Color3.fromRGB(255, 205, 50),
+			Enum.Material.Metal
+		)
+		ball.Shape = Enum.PartType.Ball
+	else
+		-- Frank's sign: yellow with red letters, like his hot dog stand
+		local board = Decor.trim(
+			model,
+			Vector3.new(9, 4.6, 0.5),
+			base * CFrame.new(0, 11.5, 0),
+			Color3.fromRGB(255, 220, 70),
+			Enum.Material.Wood
+		)
+		board.Name = "Board"
+		for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+			Decor.sign(
+				board,
+				face,
+				"🌭 FRANK'S TURF",
+				Color3.fromRGB(230, 50, 40),
+				nil,
+				Color3.fromRGB(255, 255, 255)
+			)
+		end
+	end
+	model.PrimaryPart = pole
+	model.Parent = state.folder
+	state.turf = model
+end
+
 -- Your hideout, your van and your businesses.
 local function buildOwned(state: PlotState, player: Player)
 	local p = state.plot
 	local f = state.folder
 	local rng = Random.new(p.index * 97)
+	local data = Data.get(player)
 	-- a concrete forecourt and a back yard
 	local lot = D.Lots.Hideout
 	local hcf = facing(p, lot.x, 0)
@@ -361,7 +535,7 @@ local function buildOwned(state: PlotState, player: Player)
 
 	-- street furniture on the curb
 	Decor.lamp(f, facing(p, -D.PlotWidth / 2 + 3, -D.SidewalkWidth + 1.2, 0.6), 0.6)
-	Decor.tree(f, at(p, D.PlotWidth / 2 - 3, -D.SidewalkWidth + 2.5, 0.6), 1, rng)
+	buildTurf(state, player, if data then data.District.Owned else false)
 
 	-- the getaway van at the curb, cab to the right; walk to its back doors to start a heist
 	local v = D.VanSpot
@@ -395,7 +569,6 @@ local function buildOwned(state: PlotState, player: Player)
 		end
 	end)
 
-	local data = Data.get(player)
 	for id in BusinessModel.Styles do
 		buildBusiness(state, id, if data then (data.Businesses :: any)[id] or 0 else 0)
 	end
@@ -406,6 +579,7 @@ local function clear(state: PlotState)
 	state.models = {}
 	state.levels = {}
 	state.crew = nil
+	state.turf = nil
 end
 
 function City.build()
@@ -413,6 +587,7 @@ function City.build()
 	world.Name = "City"
 	world.Parent = workspace
 	buildCommons(Random.new(2026))
+	buildHarbor()
 	for i = 1, D.Plots do
 		local folder = Instance.new("Folder")
 		folder.Name = "Plot" .. i
@@ -424,6 +599,7 @@ function City.build()
 			models = {},
 			levels = {},
 			crew = nil,
+			turf = nil,
 		}
 		plots[i] = state
 		buildFree(state)
@@ -490,6 +666,14 @@ function City.refresh(player: Player)
 		if state.levels[id] ~= level then
 			buildBusiness(state, id, level)
 		end
+	end
+end
+
+-- After you beat Frank (and the client's end scene toppled his sign): raise your flag.
+function City.refreshTurf(player: Player, yours: boolean)
+	local state = plotOf[player]
+	if state then
+		buildTurf(state, player, yours)
 	end
 end
 

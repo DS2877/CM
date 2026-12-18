@@ -18,6 +18,8 @@ export type GuardDef = {
 	wakeAtAlarm: number?,
 	hearsOnlyRoom: string?, -- only hears noises in this room (Sleepy Steve)
 	searchTime: number?, -- overrides SearchTime
+	chaseSpeed: number?, -- overrides ChaseSpeed
+	relentless: boolean?, -- while chasing he always knows where you are (Frank)
 }
 
 export type CameraDef = {
@@ -138,6 +140,22 @@ local Guards = {
 			},
 		},
 	} :: { GuardDef },
+
+	-- Frank the Hot Dog Baron (boss heist only). Eats behind the shop counter until you lift his
+	-- Golden Hot Dog, then he always knows where you are. Slower than you, unless you carry a lot.
+	-- He stops for every thrown item; thrown hot dogs he eats on the spot.
+	Frank = {
+		id = "Frank",
+		name = "Frank",
+		start = { 22, 15 },
+		color = { 255, 200, 60 },
+		scale = 1.45,
+		post = { x = 22, z = 15, yaw = math.pi, state = "Eat" },
+		route = { { 22, 15 } },
+		chaseSpeed = 10.5,
+		relentless = true,
+		searchTime = 3,
+	} :: GuardDef,
 }
 
 -- Routes, posts and cameras are drawn on the same grid as Config/Bank and scaled the same way.
@@ -148,7 +166,9 @@ do
 			p.x, p.z = p.x * S, p.z * S
 		end
 	end
-	for _, g in Guards.Roster do
+	local all = table.clone(Guards.Roster)
+	table.insert(all, Guards.Frank)
+	for _, g in all do
 		g.start = { g.start[1] * S, g.start[2] * S }
 		for i, w in g.route do
 			g.route[i] = { w[1] * S, w[2] * S }

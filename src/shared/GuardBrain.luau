@@ -52,6 +52,8 @@ export type Guard = {
 	checkSpot: number?, -- index of the hiding spot he walks to
 	slip: boolean, -- standing on wax this tick
 	range: number, -- view range this tick (for clients)
+	chaseSpeed: number?, -- overrides cfg.ChaseSpeed (Frank is slower)
+	relentless: boolean, -- while awake and chasing he always knows where you are (unless you hide)
 }
 
 export type PlayerInput = {
@@ -133,6 +135,8 @@ function GuardBrain.new(def: any): Guard
 		checkSpot = nil,
 		slip = false,
 		range = 0,
+		chaseSpeed = def.chaseSpeed,
+		relentless = def.relentless == true,
 	}
 end
 
@@ -282,6 +286,18 @@ function GuardBrain.setPost(g: Guard, post: Post?, awake: boolean?)
 	end
 end
 
+-- Frank: you lifted his Golden Hot Dog. He knows where you are and comes running.
+-- Returns true if he started a chase now. A rescue (eating a thrown hot dog) always comes first.
+function GuardBrain.hunt(g: Guard, x: number, z: number): boolean
+	g.awake = true
+	if g.state == "Chase" or g.state == "Rescue" then
+		return false
+	end
+	setState(g, "Chase")
+	g.target = { x = x, z = z }
+	return true
+end
+
 -- Smoke bomb: sees nothing for `seconds`.
 function GuardBrain.blind(g: Guard, seconds: number)
 	g.blind = math.max(g.blind, seconds)
@@ -342,7 +358,7 @@ function GuardBrain.step(g: Guard, dt: number, geo: any, cfg: any, input: Input)
 	end
 	g.range = GuardBrain.viewRange(g, cfg)
 	local walk = cfg.PatrolSpeed * input.speedMul
-	local run = cfg.ChaseSpeed * input.speedMul * (if g.slip then cfg.WaxChaseMul else 1)
+	local run = (g.chaseSpeed or cfg.ChaseSpeed) * input.speedMul * (if g.slip then cfg.WaxChaseMul else 1)
 
 	-- 2) Seeing you interrupts calm states
 	if
@@ -399,7 +415,7 @@ function GuardBrain.step(g: Guard, dt: number, geo: any, cfg: any, input: Input)
 			end
 		end
 	elseif state == "Chase" then
-		if sees and player then
+		if player and (sees or (g.relentless and g.awake and not player.hidden and g.blind <= 0)) then
 			g.target = { x = player.x, z = player.z }
 			g.lostFor = 0
 		else

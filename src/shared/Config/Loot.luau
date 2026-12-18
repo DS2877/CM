@@ -27,6 +27,8 @@ local Sizes: { [string]: Size } = {
 	Large4 = { slots = 4, share = 0.22 },
 	Dream = { slots = 3, share = 0.35 },
 	Pig = { slots = 5, share = 0.40 },
+	HotDog = { slots = 1, share = 0.01 }, -- Frank's night: lies around the shop, Frank stops to eat it
+	Boss = { slots = 6, share = 0.5 }, -- Frank's Golden Hot Dog (replaces the vault's dream loot)
 }
 
 local GOLD = { 255, 200, 50 }
@@ -207,6 +209,42 @@ local Kinds: { [string]: Kind } = {
 			},
 		},
 	},
+	-- Frank's night (DESIGN.md §5 "Bossen")
+	HotDog = {
+		name = "Hot Dog",
+		size = "HotDog",
+		parts = {
+			{ size = { 1.8, 0.5, 0.8 }, color = { 245, 190, 110 } },
+			{
+				size = { 2.2, 0.45, 0.45 },
+				offset = { 0, 0.35, 0 },
+				color = { 225, 80, 60 },
+				shape = "Cylinder",
+			},
+			{ size = { 1.6, 0.12, 0.2 }, offset = { 0, 0.6, 0 }, color = { 255, 215, 40 } },
+		},
+	},
+	GoldenHotDog = {
+		name = "Golden Hot Dog",
+		size = "Boss",
+		glow = true,
+		parts = {
+			{ size = { 4.2, 1.1, 1.8 }, color = GOLD, material = "Metal" },
+			{
+				size = { 5, 1, 1 },
+				offset = { 0, 0.8, 0 },
+				color = { 255, 150, 60 },
+				material = "Metal",
+				shape = "Cylinder",
+			},
+			{
+				size = { 3.6, 0.25, 0.35 },
+				offset = { 0, 1.35, 0 },
+				color = { 255, 240, 120 },
+				material = "Metal",
+			},
+		},
+	},
 }
 
 -- Dream loot: one unique glowing item per heist (3 slots). First of each kind goes to the trophy room (M5).
@@ -293,6 +331,8 @@ local BySize: { [string]: { string } } = {
 	Large4 = { "Jukebox", "Safe" },
 	Dream = DreamOrder,
 	Pig = { "GoldenPig" },
+	HotDog = { "HotDog" },
+	Boss = { "GoldenHotDog" },
 }
 
 return {

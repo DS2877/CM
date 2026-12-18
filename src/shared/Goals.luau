@@ -120,7 +120,7 @@ function Goals.next(city: any, crew: any, state: State): Goal
 	end
 	if not state.bossDone then
 		if Goals.bossOpen(city, state) then
-			return { text = "Frank the Hot Dog Baron is waiting!", kind = "boss", target = "", ready = true }
+			return { text = "ROB FRANK the Hot Dog Baron!", kind = "boss", target = "", ready = true }
 		end
 		-- the cheapest place still under the boss level
 		local best: Goal? = nil

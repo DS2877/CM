@@ -62,6 +62,7 @@ export type Handle = {
 	render: () -> (),
 	positionOf: (id: string) -> Vector3?,
 	setXray: (on: boolean) -> (), -- Mimmi: guards glow through walls
+	say: (id: string, text: string, seconds: number) -> (), -- a speech bubble over a guard (Frank)
 	destroy: () -> (),
 }
 
@@ -128,6 +129,34 @@ local function buildGuard(def: any, parent: Instance, blackout: boolean): (Model
 			CFrame.new(-0.6, 4.1, -0.8),
 		},
 	}
+	if def.id == "Frank" then
+		-- Frank the Hot Dog Baron: a tall chef's hat with a hot dog on top, a big mustache and
+		-- a white apron instead of the guard cap and badge
+		local white = Color3.fromRGB(255, 255, 255)
+		for _, entry in parts do
+			local p = entry[1]
+			if p.Name == "Cap" then
+				p.Size = Vector3.new(1.6, 1.5, 1.6)
+				p.Color = white
+				entry[2] = CFrame.new(0, 7.0, 0)
+			elseif p.Name == "Brim" then
+				p.Name = "HatDog"
+				p.Shape = Enum.PartType.Cylinder
+				p.Size = Vector3.new(2, 0.5, 0.5)
+				p.Color = Color3.fromRGB(225, 80, 60)
+				entry[2] = CFrame.new(0, 8.0, 0)
+			elseif p.Name == "Badge" then
+				p.Name = "Apron"
+				p.Size = Vector3.new(2, 2.2, 0.1)
+				p.Color = white
+				entry[2] = CFrame.new(0, 3.1, -1.05)
+			end
+		end
+		table.insert(parts, {
+			block(model, "Mustache", Vector3.new(1.3, 0.3, 0.25), Color3.fromRGB(60, 35, 25)),
+			CFrame.new(0, 5.15, -0.8),
+		})
+	end
 	local scale = def.scale or 1
 	for _, entry in parts do
 		local p = entry[1]
@@ -389,6 +418,51 @@ function GuardView.create(
 					cv.recv = now
 				end
 			end
+		end,
+		say = function(id: string, text: string, seconds: number)
+			local v = views[id]
+			local head = v and v.model:FindFirstChild("Head")
+			if not v or not head then
+				return
+			end
+			local old = head:FindFirstChild("Say")
+			if old then
+				old:Destroy()
+			end
+			local gui = Instance.new("BillboardGui")
+			gui.Name = "Say"
+			gui.Size = UDim2.fromOffset(260, 64)
+			gui.StudsOffsetWorldSpace = Vector3.new(0, 5.5 * v.scale, 0)
+			gui.AlwaysOnTop = true
+			gui.LightInfluence = 0
+			local bubble = Instance.new("TextLabel")
+			bubble.AnchorPoint = Vector2.new(0.5, 0.5)
+			bubble.Position = UDim2.fromScale(0.5, 0.5)
+			bubble.Size = UDim2.fromScale(1, 1)
+			bubble.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			bubble.Font = Enum.Font.FredokaOne
+			bubble.TextScaled = true
+			bubble.TextColor3 = Color3.fromRGB(200, 40, 30)
+			bubble.Text = text
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0, 18)
+			corner.Parent = bubble
+			local stroke = Instance.new("UIStroke")
+			stroke.Thickness = 3
+			stroke.Color = Color3.fromRGB(40, 30, 30)
+			stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+			stroke.Parent = bubble
+			local pad = Instance.new("UIPadding")
+			pad.PaddingLeft = UDim.new(0, 10)
+			pad.PaddingRight = UDim.new(0, 10)
+			pad.PaddingTop = UDim.new(0, 6)
+			pad.PaddingBottom = UDim.new(0, 6)
+			pad.Parent = bubble
+			bubble.Parent = gui
+			gui.Parent = head
+			task.delay(seconds, function()
+				gui:Destroy()
+			end)
 		end,
 		setXray = function(on: boolean)
 			for id, v in views do

@@ -9,7 +9,7 @@ local Remotes = {}
 
 Remotes.Names = {
 	-- client -> server (intents only, never values)
-	HeistStart = "HeistStart", -- (again: boolean?) start a heist (HEIST / AGAIN / walk into the van)
+	HeistStart = "HeistStart", -- (again: boolean?, boss: boolean?) start a heist (HEIST / AGAIN / ROB FRANK! / the van)
 	HeistReady = "HeistReady", -- (heistId: number, gadget: string?) bank built, GO! pressed
 	HeistGrab = "HeistGrab", -- (itemId: number | "keycard")
 	HeistLock = "HeistLock", -- (doorId: string) start picking / tap the lock / open with the keycard
@@ -23,6 +23,7 @@ Remotes.Names = {
 	Collect = "Collect", -- () take everything on the welcome card
 	CrewTask = "CrewTask", -- (member: string, task: string, target: string?) "Business" | "Job" | "Free"
 	Tutorial = "Tutorial", -- (step: number) the tutorial step you've reached (only moves forward)
+	BossSceneDone = "BossSceneDone", -- () the end scene showed Frank's sign falling: raise your flag
 	AdminAction = "AdminAction", -- (action: string, arg: any) admins only, re-checked on the server
 	-- server -> client
 	HeistBegin = "HeistBegin", -- (Types.HeistBegin) build the bank

@@ -1,6 +1,6 @@
 # STATUS – City of Thieves
 
-Senast uppdaterad: 16 dec 2026. Aktuell fas: **M5 – hela bågen (del 1 publicerad 18 dec: första tio minuterna, nästa mål, troférummet). Frank kommer i del 2.** Gate: "En ny spelare når Bosse utan hjälp".
+Senast uppdaterad: 18 dec 2026. Aktuell fas: **M5 – hela bågen, klar (del 1: första tio minuterna, nästa mål, troférummet; del 2: Frank, slutscenen, hamnen).** Gate: "En ny spelare når Bosse utan hjälp".
 
 Philip testade M1: spelet fungerar och konceptet är bra, men det behövs mycket mer för att det ska bli kul. Därför M2 nu.
 
@@ -150,11 +150,17 @@ Philip sa "fortsätt och gör spelet perfekt". M4-testet är inte rapporterat.
 |---|---|---|
 | Direkt in i banken | Klar | En helt ny spelare (0 kupper) skickas in i första kuppen 2 s efter att ha gått med, utan att trycka på något (designen: "i banken efter 10 sekunder"). |
 | Guiden i första kuppen | Klar | En rad i taget och en stor gul studsande pil: **"Grab something shiny!"** (pilen över närmaste byte) → **"See Gary's cone on the floor? Stay out of it!"** → **"Load the van! Only the van is safe."** (pilen vid bilen) → **"One more? A Golden Toilet glows in the storage!"** (pilen över toaletten) → **"Happy with the loot? DRIVE home!"**. Ser Gary dig med något på ryggen: **"THROW something! Gary always saves the loot first."** och THROW-knappen studsar. |
-| Nästa mål | Klar | En rad under pengarna, alltid ett mål: "Hot Dog Stand: $60 to go", "Buy the Hot Dog Stand!" (grön när du kan), "Put Bosse in your Hot Dog Stand (CREW)", "10 Rep to Mimmi", "20 Rep to the Laundry", "50 Rep to Frank", "Frank the Hot Dog Baron is waiting!". Tryck på raden: en stor gul pil visas över stället (eller bilen) i 8 s, eller så öppnas gängpanelen. Under de tre första kupperna visas pilen av sig själv när målet går att göra. |
+| Nästa mål | Klar | En rad under pengarna, alltid ett mål: "Hot Dog Stand: $60 to go", "Buy the Hot Dog Stand!" (grön när du kan), "Put Bosse in your Hot Dog Stand (CREW)", "10 Rep to Mimmi", "20 Rep to the Laundry", "50 Rep to Frank", "ROB FRANK the Hot Dog Baron!". Tryck på raden: en stor gul pil visas över stället (eller bilen) i 8 s, eller så öppnas gängpanelen (Frank-raden startar Frank-kuppen direkt). Under de tre första kupperna visas pilen av sig själv när målet går att göra. |
 | Bosse säger hej | Klar | Kortet när någon går med visar en replik: Bosse "I can cook. Sort of.", Mimmi "I'm small. Nobody ever sees me coming." |
 | Flygturen | Klar | Första gången någon i gänget sköter ett av dina ställen lyfter kameran högt över hela staden: **"THE CITY IS 3 % YOURS"** och "Frank the Hot Dog Baron owns the rest. For now." Sedan tillbaka. Visas en gång (sparas). |
 | Troférummet | Klar | **🏆** uppe i raden. 12 rutor, en per drömbyte. De du har snurrar i 3D med namn och emoji, de andra visar "?". Det första drömbytet av varje sort som du kör hem i bilen blir din trofé (även om polisen tar halva bilen). Resultatkortet visar **"🏆 NEW TROPHY: Golden Toilet!"**. Jobb kan också ge troféer (M4). |
-| Frank, slutscenen, HARBOR | Kommer | Del 2. |
+| Frank öppnas | Klar | Vid 150 Rep och alla tre ställen på nivå 5 dyker en guldknapp **ROB FRANK!** (🌭 The Hot Dog Baron) upp ovanför HEIST och gungar lite. Servern kollar igen när du trycker. |
+| Franks kväll | Klar | Samma bank: **Frank's Night**. Big Ron är vaken, larmet börjar på 1. Valvets drömbyte är utbytt mot **Golden Hot Dog** (6 platser, värd halva K). Sex korvar (1 plats) ligger utspridda i butiken. |
+| Frank | Klar | Stor, gul, kockmössa med en korv på, mustasch och förkläde. Han sitter och äter bakom disken (ser bara kort, som när vakterna äter pizza). När du lyfter guldkorven ropar han **"HEY! That's MY hot dog!"** och vet sedan alltid var du är, genom väggar. Han springer 10,5 (vanliga vakter 14,5); du med korven springer 13, med korven och två korvar 12. Kastar du något stannar han (som alla vakter). Kastade korvar äter han upp: **"Mmm... HOT DOG!"**. Göm dig så tappar han dig. Fångar han dig: **"And STAY out!"**, korven ramlar på golvet och han går tillbaka till disken. Lastar du in den i bilen: **"NOOO! My hot dog!"** och han ger upp. Tipset första gången: "Frank always knows where you are! THROW hot dogs to stop him." |
+| Vinsten | Klar | Kör hem med guldkorven i bilen (även om polisen tar halva bilen): resultatkortet visar **"🌭 THE GOLDEN HOT DOG IS YOURS!"**, kvarteret är ditt (sparas) och **all inkomst +25 % för alltid** (även offline, jobb och K). |
+| Slutscenen | Klar | När resultatkortet är borta: kameran åker till hörnet av ditt kvarter där skylten **🌭 FRANK'S TURF** har stått hela tiden. Den vickar och rasar mot gatan, din orange flagga med **★ ditt namn** hissas, **"THE BLOCK IS YOURS!"** och **"+25 % income forever"**. Sedan lyfter kameran över staden och bort till hamnen. |
+| Hamnen | Klar | Bakom husraden på ena sidan finns en hamn: hav, brygga, containrar, två lyftkranar, två båtar och skylten **⚓ HARBOR – COMING SOON**. Slutscenen slutar där med **"NEXT: THE HARBOR"**. Ett nytt område kommer senare (designen §9). |
+| Admin | Klar | **Open Frank** (150 Rep och alla ställen på nivå 5), **Beat Frank** (vinner direkt, för att se slutscenen) och **Frank: reset** (Frank äger kvarteret igen). Reset save återställer också skylten. |
 
 ### Så testar du M5 del 1 på iPhone (gate: "En ny spelare når Bosse utan hjälp")
 
@@ -162,6 +168,15 @@ Philip sa "fortsätt och gör spelet perfekt". M4-testet är inte rapporterat.
 2. Följ raderna och pilen. Ta Golden Toilet och kör hem: resultatkortet visar den nya trofén.
 3. Bosse går med. Följ målraden: köp korvståndet (tryck på raden för pilen), sätt Bosse där (raden öppnar CREW), se flygturen.
 4. Öppna 🏆 och se toaletten snurra.
+
+### Så testar du Frank (M5 del 2)
+
+1. ⚙️ **Open Frank**. Den gula knappen **ROB FRANK!** dyker upp. Titta på hörnet av ditt kvarter: **FRANK'S TURF**.
+2. Tryck på den. Kortet visar **Frank's Night**. Ta med Bosse om du har honom (2 platser till = fler korvar).
+3. Plocka några korvar i butiken, smyg förbi Frank bakom disken, öppna valvet (nyckelkortet eller låset) och lyft guldkorven.
+4. Frank kommer springande. Kasta korvar på honom, eller ta fönstret/bakdörren, och kör hem.
+5. Se slutscenen: skylten rasar, flaggan hissas, +25 %, hamnen. Inkomsten per minut ska ha ökat med en fjärdedel.
+6. Snabbtest av bara scenen: **Frank: reset**, sedan **Beat Frank**.
 
 ## M4 – Borta
 
@@ -268,13 +283,13 @@ Staden är ombyggd till ett **kvarter runt ett torg**. I mitten ligger ett torg 
 
 | Vad | När |
 |---|---|
-| Första tio minuterna, troférummet, Frank, nästa mål | M5 |
+| Gängets "ta över"-jobb (vinna mot Frank utan kupp) | Inte gjort. Designen säger att man slår bossen med kuppen, så det finns bara den vägen. |
+| Ett eget ljud för Frank (ropet, tuggandet) | Ladda upp och lägg in i `Config/Assets.luau` (nu lånas Spotted och Grab) |
 | Ljud som saknas (spelet låter ändå, med lånade ljud): Spotted ("!"), Police (siren), Caught (boing/soptunna), Denied. Ikoner för Cash/Rep (emoji används). | Ladda upp och lägg in i `Config/Assets.luau` |
-| Admin: öppna Frank | När Frank finns (M5) |
 | Ljud för köp och nivå (Payout lånas) | Ladda upp och lägg in i `Config/Assets.luau` |
 | Medhjälpare på kortet före kuppen och stjärnor | M4 (gänget och Efterlyst) |
 | Ljud för lås (klick/klonk), kamera, rökbomb och soptunna (lånade ljud används nu) | Ladda upp och lägg in i `Config/Assets.luau` |
 
 ## Inte testat här
 
-Jag kan inte köra Roblox i den här miljön. Allt är kontrollerat med StyLua, Selene, Lune-testerna (regler, siktlinjer, vakternas lägen, Garys och Rons rundor, Steve som sover och vaknar, gömställen, rökbomb, vax, kameran, låsets markör, CLOSE CALL, stängda dörrar, simuleringen), en Luau-typkontroll (luau-lsp) och ett Rojo-bygge. Själva spelkänslan, kortet, låsstapeln och glidandet behöver ditt test på iPhone. Gänget, välkomstkortet och stjärnorna (M4) är kontrollerade med Lune-tester (upplåsning, +50 %, jobbelöningar, 30+ rapporter utan upprepning, stjärnor som försvinner, och gate-räkningen: en timme borta = 60 minuters inkomst och 4 Rep). Kvarteret (M3) är också bara kontrollerat med tester av tomternas geometri och priserna, plus en räkning av delarna. Hur torget och husen ser ut har jag inte sett.
+Jag kan inte köra Roblox i den här miljön. Allt är kontrollerat med StyLua, Selene, Lune-testerna (regler, siktlinjer, vakternas lägen, Garys och Rons rundor, Steve som sover och vaknar, gömställen, rökbomb, vax, kameran, låsets markör, CLOSE CALL, stängda dörrar, simuleringen), en Luau-typkontroll (luau-lsp) och ett Rojo-bygge. Själva spelkänslan, kortet, låsstapeln och glidandet behöver ditt test på iPhone. Gänget, välkomstkortet och stjärnorna (M4) är kontrollerade med Lune-tester (upplåsning, +50 %, jobbelöningar, 30+ rapporter utan upprepning, stjärnor som försvinner, och gate-räkningen: en timme borta = 60 minuters inkomst och 4 Rep). Frank (M5) är kontrollerad med Lune-tester av hans hjärna: han jagar genom väggar bara när han är vaken (efter att du lyft korven), är långsammare än andra vakter, stannar för kastade saker och jagar igen efteråt, tappar dig när du gömmer dig och går tillbaka till disken. Slutscenen och hamnen har jag inte sett. Kvarteret (M3) är också bara kontrollerat med tester av tomternas geometri och priserna, plus en räkning av delarna. Hur torget och husen ser ut har jag inte sett.

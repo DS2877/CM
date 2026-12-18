@@ -25,6 +25,11 @@ local City = {
 	BossRep = 150,
 	BossLevel = 5, -- all three businesses at this level
 	PercentBeforeBoss = 90, -- "N % yours": all places at level 10 = 90 %, beating Frank = 100 %
+	BossIncomeBonus = 0.25, -- beat Frank: all income +25 % forever
+	-- The next area, teased at the end of the boss scene (DESIGN.md §9): a harbor behind the
+	-- skyline on the far side of the district (world x, z of the pier's middle)
+	Harbor = { x = 0, z = 196 },
+	BossSceneFallback = 25, -- seconds: the server tips Frank's signs over even if the client never says
 
 	-- The district (DESIGN.md §3): a square in the middle, a ring road around it and one block per
 	-- player on the outside, two on each side, all facing the square. Built by the server.

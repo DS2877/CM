@@ -11,6 +11,8 @@ export type Night = {
 	waxRoom: string?, -- you and the guards slide in this room
 	extraLoot: { [string]: { [string]: number } }?, -- room -> size -> count
 	ronAwake: boolean?, -- Big Ron patrols from the start
+	alarmStart: number?, -- the alarm already rings this much when you can move
+	dreamSize: string?, -- the dream loot is replaced by this size (Frank's Golden Hot Dog)
 }
 
 local Nights = {
@@ -38,9 +40,24 @@ local Nights = {
 			ronAwake = true,
 		},
 	} :: { Night },
+
+	-- The boss heist (DESIGN.md §5 "Bossen: Frank the Hot Dog Baron"). Never rolled: you pick it
+	-- with the ROB FRANK! button once the boss is open.
+	Boss = {
+		id = "Boss",
+		name = "Frank's Night",
+		text = "Steal the Golden Hot Dog from the vault. Frank wants it back: throw him hot dogs!",
+		ronAwake = true,
+		alarmStart = 1,
+		extraLoot = { Shop = { HotDog = 6 } },
+		dreamSize = "Boss",
+	} :: Night,
 }
 
 function Nights.get(id: string): Night?
+	if id == Nights.Boss.id then
+		return Nights.Boss
+	end
 	for _, n in Nights.List do
 		if n.id == id then
 			return n

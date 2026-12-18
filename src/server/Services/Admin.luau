@@ -1,7 +1,8 @@
 --!strict
 -- Admin dashboard backend. Only admins (Config/Admin: experience owner, extra user ids, everyone
 -- in Studio) may call AdminAction; everything is re-checked here, the client only asks.
--- Commands: give Cash/Rep, skip ahead 1 h / 10 h, set the alarm, pick the night, end/abort the heist, reset the profile.
+-- Commands: give Cash/Rep, skip ahead 1 h / 10 h, set the alarm, pick the night, end/abort the heist,
+-- open Frank / win / reset Frank, reset the profile.
 -- "Show guard thinking" is purely visual and lives on the client.
 
 local Players = game:GetService("Players")
@@ -12,6 +13,7 @@ local Shared = ReplicatedStorage.Shared
 local AdminConfig = require(Shared.Config.Admin)
 local HeistConfig = require(Shared.Config.Heist)
 local CrewConfig = require(Shared.Config.Crew)
+local CityConfig = require(Shared.Config.City)
 local Remotes = require(Shared.Remotes)
 
 local Data = require(script.Parent.Data)
@@ -131,10 +133,47 @@ local actions: { [string]: (player: Player, arg: unknown) -> () } = {
 			Crew.skip(player, (arg :: number) * 3600)
 		end
 	end,
+	-- Frank: open the boss heist (150 Rep, every place at level 5), win at once, or undo the win
+	frankOpen = function(player)
+		local data = Data.get(player)
+		if not data then
+			return
+		end
+		data.Rep = math.max(data.Rep, CityConfig.BossRep)
+		data.Heists.Done = math.max(data.Heists.Done, 1)
+		for _, b in CityConfig.Businesses do
+			local levels = data.Businesses :: any
+			levels[b.id] = math.max(levels[b.id] or 0, CityConfig.BossLevel)
+		end
+		data.District.Owned = false
+		City.refresh(player)
+		City.refreshTurf(player, false)
+		sync(player)
+		notice(player, "Frank is open: press ROB FRANK!")
+	end,
+	frankWin = function(player)
+		local data = Data.get(player)
+		if data and not data.District.Owned and not Heist.isInHeist(player) then
+			data.District.Owned = true
+			data.District.At = os.time()
+			Economy.bossWon(player)
+		end
+	end,
+	frankReset = function(player)
+		local data = Data.get(player)
+		if data then
+			data.District.Owned = false
+			data.District.At = 0
+			City.refreshTurf(player, false)
+			sync(player)
+			notice(player, "Frank owns the block again.")
+		end
+	end,
 	reset = function(player)
 		Heist.adminAbort(player)
 		if Data.reset(player) then
 			City.refresh(player)
+			City.refreshTurf(player, false)
 			Economy.join(player)
 			Crew.join(player)
 			sync(player)

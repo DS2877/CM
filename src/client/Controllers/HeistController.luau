@@ -69,6 +69,7 @@ type Current = {
 	coach: string?, -- first heist only: the tutorial step (DESIGN.md §5)
 	coachAt: number, -- os.clock() the step started
 	coachThrow: boolean, -- the THROW tip was shown
+	frankTip: boolean, -- the "throw hot dogs at Frank" tip was shown
 }
 
 local current: Current? = nil
@@ -629,6 +630,7 @@ local function onBegin(data: any)
 		coach = nil,
 		coachAt = 0,
 		coachThrow = false,
+		frankTip = false,
 	}
 	current = c
 	resultGui.Enabled = false
@@ -780,7 +782,21 @@ local function onEvent(e: any)
 				c.built.setItem(e.id, item.kind, item.value, e.x, e.z)
 			else
 				local m = c.built.items[e.id]
-				if e.state == "stack" and m then
+				if e.state == "eaten" and m then
+					-- Frank gobbles the thrown hot dog: a little pop, then it's gone
+					c.built.items[e.id] = nil
+					local pivot = m:GetPivot()
+					HeistFX.animate(0.35, function(t)
+						if m.Parent then
+							m:ScaleTo(math.max(0.05, 1 - t))
+							m:PivotTo(pivot + Vector3.new(0, t * 2, 0))
+						end
+					end)
+					task.delay(0.4, function()
+						m:Destroy()
+					end)
+					Sound.play("Grab")
+				elseif e.state == "stack" and m then
 					-- hop onto the stack instead of vanishing
 					c.built.items[e.id] = nil
 					local tagGui = m:FindFirstChild("Tag", true)
@@ -1007,6 +1023,20 @@ local function onEvent(e: any)
 			end
 			setHint(m.icon .. " " .. m.name .. ": " .. m.heistText, 3.5)
 		end
+	elseif kind == "frank" then
+		-- Frank shouts (DESIGN.md §5): he's coming for his Golden Hot Dog, or eating
+		c.guards.say("Frank", e.text, 2.2)
+		if e.hunt then
+			Sound.play("Spotted")
+			Haptics.pulse("heavy")
+			c.freezeUntil = os.clock() + 0.15
+			flashScreen(Color3.fromRGB(255, 200, 40))
+			if not c.frankTip then
+				c.frankTip = true
+				setHint("Frank always knows where you are! THROW hot dogs to stop him.", 6)
+				UI.bump(throwButton, 0.2)
+			end
+		end
 	elseif kind == "pizzaOver" then
 		c.built.setPizza(false)
 		setHint("Pizza's over! Gary is back on patrol.", 3.5)
@@ -1087,6 +1117,9 @@ local function showResult(r: any)
 			rows,
 			{ "🏆 NEW TROPHY: " .. (if def then def.name else kind) .. "!", Color3.fromRGB(210, 130, 0) }
 		)
+	end
+	if r.bossWon then
+		table.insert(rows, { "🌭 THE GOLDEN HOT DOG IS YOURS!", Color3.fromRGB(220, 120, 0) })
 	end
 	if r.reason == "left" then
 		table.insert(rows, { "You left the heist: the van still paid", Color3.fromRGB(120, 100, 80) })

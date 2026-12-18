@@ -64,7 +64,7 @@ local function goalPosition(goal: Goals.Goal): Vector3?
 	local lx, lz
 	if goal.kind == "business" and D.Lots[goal.target] then
 		lx, lz = D.Lots[goal.target].x, -2
-	elseif goal.kind == "heist" or goal.kind == "boss" then
+	elseif goal.kind == "heist" then
 		lx, lz = D.VanSpot.x, D.VanSpot.z
 	else
 		return nil
@@ -167,6 +167,7 @@ function GoalUI.start()
 			"Crew_Bosse",
 			"Crew_Mimmi",
 			"BossDone",
+			"BossOpen",
 		}
 	do
 		player:GetAttributeChangedSignal(attr):Connect(refresh)
@@ -181,6 +182,11 @@ function GoalUI.start()
 		end
 		if g.kind == "crew" then
 			CrewUI.open()
+		elseif g.kind == "boss" then
+			-- same as the gold ROB FRANK! button
+			if player:GetAttribute("BossOpen") == true and not CityHUD.busy() then
+				Remotes.get(Remotes.Names.HeistStart):FireServer(false, true)
+			end
 		else
 			showArrowUntil = os.clock() + CityConfig.GoalArrowSeconds
 		end

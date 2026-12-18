@@ -23,6 +23,7 @@ export type HeistBegin = {
 	locks: { [string]: number }, -- locked door id -> hits needed
 	keycard: boolean, -- the keycard lies on Steve's desk
 	pizza: boolean,
+	boss: boolean, -- Frank's heist
 }
 
 -- guards: { { id, x, z, yaw, state, meter, range } } (GuardBrain.snapshot)
@@ -39,7 +40,7 @@ export type HeistTick = {
 
 -- kind: "item" (state change), "thrown", "loaded", "caught", "spotted", "alarm", "police",
 -- "wake", "camera", "door", "lock", "lockMiss", "lockCancel", "keycard", "hide", "gadget",
--- "gadgetOver", "pizzaOver"
+-- "gadgetOver", "pizzaOver", "frank" (text, hunt: Frank shouts; hunt = he's coming for you)
 export type HeistEvent = { [string]: any }
 
 export type ResultLine = { name: string, value: number, bonus: number }
@@ -59,6 +60,7 @@ export type HeistResult = {
 	police: boolean,
 	reason: string, -- "drive" | "police" | "left"
 	trophies: { string }, -- dream loot kinds that are new in your trophy room
+	bossWon: boolean, -- the Golden Hot Dog made it home: the block is yours
 }
 
 -- kind "income": amounts { [businessId] = $ } earned since the last one (only a visual)
@@ -67,6 +69,7 @@ export type HeistResult = {
 -- kind "welcome": cash, rep, seconds, jobs { { Member, Text, Cash, Trophy } } (the welcome card)
 -- kind "collected": cash (you pressed COLLECT)
 -- kind "joined": id (a crew member joined you)
+-- kind "bossWon": (you beat Frank: play the end scene, then tell the server BossSceneDone)
 export type CityEvent = { [string]: any }
 
 return {}

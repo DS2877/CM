@@ -17,6 +17,7 @@ local Loot = require(Config.Loot)
 local Bank = require(Config.Bank)
 local GuardsConfig = require(Config.Guards)
 local CityConfig = require(Config.City)
+local Goals = require(Shared.Goals)
 local Nights = require(Config.Nights)
 local Gadgets = require(Config.Gadgets)
 local CrewConfig = require(Config.Crew)
@@ -32,7 +33,7 @@ local Data = require(script.Parent.Data)
 local City = require(script.Parent.City)
 local RateLimit = require(script.Parent.Parent.Util.RateLimit)
 
-type ItemState = "floor" | "stack" | "van"
+type ItemState = "floor" | "stack" | "van" | "eaten" -- eaten: Frank ate the thrown hot dog
 
 type Item = {
 	id: number,
@@ -70,6 +71,9 @@ type Run = {
 	gadgetUsed: boolean,
 	helper: string?, -- the crew member on this heist
 	stars: number, -- wanted stars at the start
+	boss: boolean, -- Frank's heist (DESIGN.md §5 "Bossen")
+	frank: GuardBrain.Guard?,
+	golden: number?, -- item id of the Golden Hot Dog
 
 	disguiseUntil: number,
 	skateUntil: number,
@@ -99,6 +103,9 @@ type Run = {
 }
 
 local Heist = {}
+
+-- Set by Services/Economy: the block was just won from Frank (sync, turf, end scene).
+Heist.onBossWon = nil :: ((player: Player) -> ())?
 
 local baseGeo = BankGeo.new(Bank)
 local runs: { [Player]: Run } = {}
@@ -245,7 +252,8 @@ end
 local function rollItems(
 	k: number,
 	first: boolean,
-	extra: { [string]: { [string]: number } }?
+	extra: { [string]: { [string]: number } }?,
+	dreamSize: string?
 ): { [number]: Item }
 	local entries: { { room: string, size: string, kind: string? } } = {}
 	local quotas: { { room: string, quota: { [string]: number } } } = {}
@@ -264,7 +272,9 @@ local function rollItems(
 					s = if rng:NextNumber() < 0.5 then "Large3" else "Large4"
 				end
 				local entry: { room: string, size: string, kind: string? } = { room = room, size = s }
-				if s == "Dream" then
+				if s == "Dream" and dreamSize then
+					s = dreamSize -- Frank's night: the Golden Hot Dog, always in the vault
+				elseif s == "Dream" then
 					if first then
 						entry.room = Bank.FirstHeistDreamRoom
 						entry.kind = Bank.FirstHeistDreamKind
@@ -358,6 +368,7 @@ local function finish(run: Run, reason: string)
 	local rep = HeistRules.rep(HeistConfig, run.chased)
 	local data = Data.get(player)
 	local trophies: { string } = {}
+	local bossWon = false
 	if data and run.id > data.Heists.LastId then
 		-- the first of each dream loot in the van goes to your trophy room
 		for _, v in run.van do
@@ -370,6 +381,13 @@ local function finish(run: Run, reason: string)
 		end
 		if #trophies > 0 then
 			player:SetAttribute("Trophies", Heist.trophyList(data))
+		end
+		-- Frank's Golden Hot Dog made it home: the block is yours
+		local golden = run.golden
+		if run.boss and golden and run.items[golden].state == "van" and not data.District.Owned then
+			data.District.Owned = true
+			data.District.At = os.time()
+			bossWon = true
 		end
 		data.Heists.LastId = run.id
 		data.Heists.Done += 1
@@ -384,6 +402,9 @@ local function finish(run: Run, reason: string)
 		Data.save(player)
 	end
 	cleanup(run)
+	if bossWon and Heist.onBossWon then
+		Heist.onBossWon(player)
+	end
 	if reason == "left" and player.Parent ~= Players then
 		return
 	end
@@ -409,6 +430,7 @@ local function finish(run: Run, reason: string)
 		police = police,
 		reason = reason,
 		trophies = trophies,
+		bossWon = bossWon,
 	}
 	remote(Remotes.Names.HeistResult):FireClient(player, result)
 	local root = rootPart(player)
@@ -635,6 +657,25 @@ local function tick(run: Run, dt: number)
 		end,
 	}
 	run.noises = {}
+	-- Frank: lift his Golden Hot Dog and he comes for you, wherever you are (unless you hide)
+	local frank, golden = run.frank, run.golden
+	if frank and golden and px and pz then
+		local carrying = run.items[golden].state == "stack"
+		if carrying and not hidden then
+			if GuardBrain.hunt(frank, px, pz) then
+				event(run, { kind = "frank", text = "HEY! That's MY hot dog!", hunt = true })
+			end
+		elseif not carrying and frank.awake then
+			-- it's in the van, thrown or dropped: he gives up the hunt and goes back to his counter
+			if frank.state == "Chase" then
+				GuardBrain.setState(frank, "Search")
+				if run.items[golden].state == "van" then
+					event(run, { kind = "frank", text = "NOOO! My hot dog!" })
+				end
+			end
+			GuardBrain.setPost(frank, frank.post, false)
+		end
+	end
 	for _, g in run.guards do
 		for _, e in GuardBrain.step(g, dt, geo, GuardsConfig, input) do
 			if e.kind == "chase" then
@@ -647,11 +688,19 @@ local function tick(run: Run, dt: number)
 				if run.ended then
 					return
 				end
+				if g == run.frank then
+					event(run, { kind = "frank", text = "And STAY out!" })
+				end
 				-- the other guards don't get to catch you again this tick
 				input.player = nil
 			elseif e.kind == "rescued" and e.itemId then
 				local item = run.items[e.itemId]
-				if item and item.state == "floor" then
+				if item and item.state == "floor" and g == run.frank and item.kind == "HotDog" then
+					-- Frank eats thrown hot dogs on the spot
+					item.state = "eaten"
+					event(run, { kind = "item", id = item.id, state = "eaten", x = item.x, z = item.z })
+					event(run, { kind = "frank", text = "Mmm... HOT DOG!" })
+				elseif item and item.state == "floor" then
 					item.x, item.z = item.homeX, item.homeZ
 					event(run, {
 						kind = "item",
@@ -724,8 +773,12 @@ local function begin(run: Run, gadget: unknown?, helper: unknown?)
 	end
 	run.player:SetAttribute("HeistGadget", run.gadget or "")
 	-- 5 wanted stars: the alarm is already ringing a little
+	local startAlarm = run.night.alarmStart or 0
 	if not run.first and run.stars >= CrewConfig.Wanted.AlarmStartAt then
-		setAlarm(run, CrewConfig.Wanted.AlarmStart)
+		startAlarm = math.max(startAlarm, CrewConfig.Wanted.AlarmStart)
+	end
+	if not run.first and startAlarm > 0 then
+		setAlarm(run, startAlarm)
 	end
 	local start = Bank.Start
 	run.introUntil = run.elapsed + HeistConfig.IntroSeconds
@@ -759,7 +812,15 @@ local function rollNight(player: Player, first: boolean): Nights.Night
 	return Nights.List[rng:NextInteger(1, #Nights.List)]
 end
 
-function Heist.start(player: Player, again: boolean?)
+-- Frank's heist is open (and not beaten yet): 150 Rep and every place at level 5.
+function Heist.bossOpen(data: any): boolean
+	if data.District.Owned then
+		return false
+	end
+	return Goals.bossOpen(CityConfig, { rep = data.Rep, levels = data.Businesses } :: any)
+end
+
+function Heist.start(player: Player, again: boolean?, boss: boolean?)
 	if runs[player] then
 		return
 	end
@@ -769,6 +830,9 @@ function Heist.start(player: Player, again: boolean?)
 	if not data or not root or not h or h.Health <= 0 then
 		return
 	end
+	if boss and not Heist.bossOpen(data) then
+		return
+	end
 	local slot = freeSlot()
 	if not slot then
 		notice(player, "All getaway vans are busy. Try again in a moment!")
@@ -776,12 +840,18 @@ function Heist.start(player: Player, again: boolean?)
 	end
 	slotsUsed[slot] = true
 	local first = data.Heists.Done == 0
-	local income = CrewRules.incomePerMinute(CityConfig, CrewConfig, data.Businesses :: any, data.Crew :: any)
+	local income = CrewRules.incomePerMinute(
+		CityConfig,
+		CrewConfig,
+		data.Businesses :: any,
+		data.Crew :: any,
+		data.District.Owned
+	)
 	local stars = if first then 0 else CrewRules.stars(CrewConfig.Wanted, data.Stars, data.StarsAt, os.time())
 	local k = HeistRules.heistValue(HeistConfig, income)
 	local origin = Vector3.new(HeistConfig.SlotBaseX + slot * HeistConfig.SlotSpacing, 0, 0)
 
-	local night = rollNight(player, first)
+	local night = if boss then Nights.Boss else rollNight(player, first)
 	local guards = {}
 	local guardViews = {}
 	for _, def in GuardsConfig.Roster do
@@ -803,6 +873,13 @@ function Heist.start(player: Player, again: boolean?)
 			)
 		end
 	end
+	local frank: GuardBrain.Guard? = nil
+	if boss then
+		local def = GuardsConfig.Frank
+		frank = GuardBrain.new(def)
+		table.insert(guards, frank)
+		table.insert(guardViews, { id = def.id, name = def.name, color = def.color, scale = def.scale or 1 })
+	end
 	local locked: { [string]: boolean } = {}
 	local lockList: { [string]: number } = {}
 	local closed = {}
@@ -819,7 +896,14 @@ function Heist.start(player: Player, again: boolean?)
 			table.insert(cams, SecurityCam.new(def))
 		end
 	end
-	local card = not first and again ~= true
+	local card = not first and (again ~= true or boss == true)
+	local items = rollItems(k, first, night.extraLoot, night.dreamSize)
+	local golden: number? = nil
+	for id, item in items do
+		if item.kind == "GoldenHotDog" then
+			golden = id
+		end
+	end
 
 	local run: Run = {
 		id = data.Heists.LastId + 1,
@@ -842,6 +926,9 @@ function Heist.start(player: Player, again: boolean?)
 		gadgetUsed = false,
 		helper = nil,
 		stars = stars,
+		boss = boss == true,
+		frank = frank,
+		golden = golden,
 		disguiseUntil = 0,
 		skateUntil = 0,
 		introUntil = 0,
@@ -853,7 +940,7 @@ function Heist.start(player: Player, again: boolean?)
 		alarmClock = 0,
 		elapsed = 0,
 		police = nil,
-		items = rollItems(k, first, night.extraLoot),
+		items = items,
 		stack = {},
 		van = {},
 		guards = guards,
@@ -879,9 +966,12 @@ function Heist.start(player: Player, again: boolean?)
 	floor.Parent = workspace
 	run.floor = floor
 
-	local items: { Types.ItemView } = {}
+	local itemViews: { Types.ItemView } = {}
 	for _, item in run.items do
-		table.insert(items, { id = item.id, kind = item.kind, x = item.x, z = item.z, value = item.value })
+		table.insert(
+			itemViews,
+			{ id = item.id, kind = item.kind, x = item.x, z = item.z, value = item.value }
+		)
 	end
 	local gadgets = {}
 	for _, def in Gadgets.List do
@@ -901,7 +991,7 @@ function Heist.start(player: Player, again: boolean?)
 	local beginPayload: Types.HeistBegin = {
 		id = run.id,
 		origin = { origin.X, origin.Y, origin.Z },
-		items = items,
+		items = itemViews,
 		guards = guardViews,
 		cams = camViews,
 		night = { id = night.id, name = night.name, text = night.text },
@@ -917,6 +1007,7 @@ function Heist.start(player: Player, again: boolean?)
 		locks = lockList,
 		keycard = run.keycard == "desk",
 		pizza = night.pizzaSeconds ~= nil,
+		boss = boss == true,
 	}
 	remote(Remotes.Names.HeistBegin):FireClient(player, beginPayload)
 	-- Don't wait forever for the client: teleport anyway after the timeout.
@@ -1294,9 +1385,9 @@ function Heist.setup()
 	local allowLock = RateLimit.new(L.Lock.rate, L.Lock.burst)
 	local allowGadget = RateLimit.new(L.Gadget.rate, L.Gadget.burst)
 
-	local function tryStart(player: Player, again: unknown?)
+	local function tryStart(player: Player, again: unknown?, boss: unknown?)
 		if not runs[player] and allowStart(player) then
-			Heist.start(player, again == true)
+			Heist.start(player, again == true, boss == true)
 		end
 	end
 	remote(Remotes.Names.HeistStart).OnServerEvent:Connect(tryStart)

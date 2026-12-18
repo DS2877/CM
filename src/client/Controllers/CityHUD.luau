@@ -21,6 +21,7 @@ local noticeHolder: Frame? = nil
 local cashPillRef: Frame? = nil
 local topRowRef: Frame? = nil
 local heistButton: TextButton? = nil
+local frankButton: TextButton? = nil
 local blocked = false -- the result card is open
 
 function CityHUD.notice(text: string)
@@ -76,6 +77,12 @@ local function refreshHeistButton()
 	local b = heistButton
 	if b then
 		b.Visible = player:GetAttribute("InHeist") ~= true and not blocked
+	end
+	local f = frankButton
+	if f then
+		f.Visible = player:GetAttribute("InHeist") ~= true
+			and not blocked
+			and player:GetAttribute("BossOpen") == true
 	end
 end
 
@@ -188,6 +195,40 @@ function CityHUD.start()
 		task.delay(3, refreshHeistButton)
 	end)
 	heistButton = button
+
+	-- The boss heist (DESIGN.md §5): a gold button above HEIST once Frank is open
+	local frank, frankLabel = Panel.button({
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -24, 1, -278),
+		Size = UDim2.fromOffset(150, 92),
+		Parent = gui,
+	}, Color3.fromRGB(255, 205, 50), Color3.fromRGB(150, 70, 10), "ROB FRANK!")
+	UI.scaleObject(frank)
+	frankLabel.Position = UDim2.fromOffset(8, 8)
+	frankLabel.Size = UDim2.new(1, -16, 0, 48)
+	UI.label({
+		Position = UDim2.new(0, 8, 1, -32),
+		Size = UDim2.new(1, -16, 0, 22),
+		Text = "🌭 The Hot Dog Baron",
+		Font = Enum.Font.FredokaOne,
+		Parent = frank,
+	})
+	frank.Activated:Connect(function()
+		Sound.play("Click")
+		frank.Visible = false
+		Remotes.get(Remotes.Names.HeistStart):FireServer(false, true)
+		task.delay(3, refreshHeistButton)
+	end)
+	frankButton = frank
+	task.spawn(function()
+		while frank.Parent do
+			task.wait(2.2)
+			if frank.Visible then
+				UI.bump(frankLabel, 0.12) -- (the button itself already has a UIScale)
+			end
+		end
+	end)
+	player:GetAttributeChangedSignal("BossOpen"):Connect(refreshHeistButton)
 	player:GetAttributeChangedSignal("InHeist"):Connect(refreshHeistButton)
 	refreshHeistButton()
 

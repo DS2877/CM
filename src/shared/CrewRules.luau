@@ -52,14 +52,20 @@ function CrewRules.incomePerMinute(
 	city: any,
 	crew: any,
 	levels: { [string]: number },
-	members: { [string]: MemberData }
+	members: { [string]: MemberData },
+	bossDone: boolean?
 ): number
 	local bonus = CrewRules.businessBonus(crew, members)
 	local total = 0
 	for _, b in city.Businesses do
 		total += b.incomePerLevel * (levels[b.id] or 0) * (1 + (bonus[b.id] or 0))
 	end
-	return total
+	return total * CrewRules.bossMultiplier(city, bossDone)
+end
+
+-- Beat Frank: all income +25 % forever (City.BossIncomeBonus).
+function CrewRules.bossMultiplier(city: any, bossDone: boolean?): number
+	return if bossDone then 1 + (city.BossIncomeBonus or 0) else 1
 end
 
 -- Income of one business per minute (with its crew bonus).
@@ -68,12 +74,13 @@ function CrewRules.businessIncome(
 	crew: any,
 	id: string,
 	level: number,
-	members: { [string]: MemberData }
+	members: { [string]: MemberData },
+	bossDone: boolean?
 ): number
 	local bonus = CrewRules.businessBonus(crew, members)[id] or 0
 	for _, b in city.Businesses do
 		if b.id == id then
-			return b.incomePerLevel * level * (1 + bonus)
+			return b.incomePerLevel * level * (1 + bonus) * CrewRules.bossMultiplier(city, bossDone)
 		end
 	end
 	return 0

@@ -52,6 +52,8 @@ function Economy.sync(player: Player)
 	player:SetAttribute("HeistsDone", data.Heists.Done)
 	player:SetAttribute("Trophies", Heist.trophyList(data))
 	player:SetAttribute("TutorialStep", data.TutorialStep)
+	player:SetAttribute("BossOpen", Economy.bossOpen(data))
+	player:SetAttribute("BossDone", data.District.Owned)
 	for _, id in BUSINESSES do
 		player:SetAttribute("Biz_" .. id, (data.Businesses :: any)[id] or 0)
 	end
@@ -69,7 +71,36 @@ end
 
 -- $ per minute right now, with the crew running businesses.
 function Economy.incomePerMinute(data: Data.PlayerData): number
-	return CrewRules.incomePerMinute(CityConfig, CrewConfig, data.Businesses :: any, data.Crew :: any)
+	return CrewRules.incomePerMinute(
+		CityConfig,
+		CrewConfig,
+		data.Businesses :: any,
+		data.Crew :: any,
+		data.District.Owned
+	)
+end
+
+-- Frank's heist is open (and not beaten yet): 150 Rep and every place at level 5.
+function Economy.bossOpen(data: Data.PlayerData): boolean
+	return Heist.bossOpen(data)
+end
+
+-- You beat Frank (the Golden Hot Dog got home): +25 % income, then the end scene on the
+-- client. Your flag goes up when the scene has toppled his sign (or after a fallback).
+local scenePending: { [Player]: boolean } = {}
+local function raiseFlag(player: Player)
+	if scenePending[player] then
+		scenePending[player] = nil
+		City.refreshTurf(player, true)
+	end
+end
+
+function Economy.bossWon(player: Player)
+	Economy.sync(player)
+	Data.save(player)
+	scenePending[player] = true
+	event(player, { kind = "bossWon", bonus = CityConfig.BossIncomeBonus })
+	task.delay(CityConfig.BossSceneFallback, raiseFlag, player)
 end
 
 -- Is anything waiting on the welcome card?
@@ -139,7 +170,8 @@ local function earn(player: Player, data: Data.PlayerData, seconds: number, away
 				CrewConfig,
 				id,
 				(data.Businesses :: any)[id] or 0,
-				data.Crew :: any
+				data.Crew :: any,
+				data.District.Owned
 			)
 			bills[id] = (bills[id] or 0) + per * seconds / 60
 		end
@@ -167,6 +199,7 @@ function Economy.join(player: Player)
 end
 
 function Economy.leave(player: Player)
+	scenePending[player] = nil
 	pennies[player] = nil
 	billed[player] = nil
 end
@@ -265,6 +298,13 @@ function Economy.setup()
 			player:SetAttribute("TutorialStep", step)
 		end
 	end)
+	Heist.onBossWon = Economy.bossWon
+	local allowScene = RateLimit.new(limit.rate, limit.burst)
+	Remotes.get(Remotes.Names.BossSceneDone).OnServerEvent:Connect(function(player)
+		if allowScene(player) then
+			raiseFlag(player)
+		end
+	end)
 	local allowCollect = RateLimit.new(limit.rate, limit.burst)
 	Remotes.get(Remotes.Names.Collect).OnServerEvent:Connect(function(player)
 		if allowCollect(player) then
@@ -286,7 +326,10 @@ function Economy.setup()
 					data.LastSettled = now
 					player:SetAttribute("Cash", data.Cash)
 					local stars = CrewRules.stars(CrewConfig.Wanted, data.Stars, data.StarsAt, now)
-					if player:GetAttribute("Stars") ~= stars then
+					if
+						player:GetAttribute("Stars") ~= stars
+						or player:GetAttribute("BossOpen") ~= Economy.bossOpen(data)
+					then
 						Economy.sync(player)
 					end
 					if rep > 0 then

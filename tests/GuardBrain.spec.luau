@@ -278,4 +278,49 @@ return function()
 	run(dry, 1, input(nil))
 	run(wet, 1, waxed)
 	A.truthy(wet.x < dry.x - 1, "slips on the wax")
+
+	-- Frank (boss heist): eats behind the counter until you lift the Golden Hot Dog
+	local frank = GuardBrain.new(Guards.Frank)
+	A.eq(frank.state, "Eat", "Frank starts eating")
+	A.falsy(frank.awake)
+	A.eq(frank.chaseSpeed, Guards.Frank.chaseSpeed)
+	-- you lift it in the vault: he knows where you are, through walls
+	local vx, vz = S * 60, S * 50
+	A.truthy(GuardBrain.hunt(frank, vx, vz), "hunt starts a chase")
+	A.falsy(GuardBrain.hunt(frank, vx, vz), "already chasing")
+	A.eq(frank.state, "Chase")
+	local fx, fz = frank.x, frank.z
+	run(frank, 1, input(vx, vz))
+	local moved = math.sqrt((frank.x - fx) ^ 2 + (frank.z - fz) ^ 2)
+	A.truthy(moved <= Guards.Frank.chaseSpeed + 0.01, "Frank is slower than other guards: " .. moved)
+	A.truthy(moved > Guards.Frank.chaseSpeed * 0.8, "but he runs")
+	ev = run(frank, 12, input(vx, vz))
+	A.truthy(hasEvent(ev, "caught"), "caught in the vault without ever seeing you first")
+	-- a thrown hot dog stops him (rescue first), then he hunts again
+	frank = GuardBrain.new(Guards.Frank)
+	GuardBrain.hunt(frank, vx, vz)
+	local thrown = input(vx, vz)
+	thrown.noises = { { x = frank.x + 3, z = frank.z, radius = 18, itemId = 7 } }
+	ev = run(frank, 0.1, thrown)
+	A.eq(frank.state, "Rescue", "stops for the hot dog")
+	A.falsy(GuardBrain.hunt(frank, vx, vz), "keeps eating")
+	ev = run(frank, Guards.RescueStand + 1, input(vx, vz))
+	local ate = hasEvent(ev, "rescued")
+	A.truthy(ate and ate.itemId == 7, "ate it")
+	A.truthy(GuardBrain.hunt(frank, vx, vz), "and comes for you again")
+	-- hiding works: he loses you
+	local hid = input(vx, vz)
+	hid.player.hidden = true
+	run(frank, Guards.LoseSightAfter + 0.5, hid)
+	A.eq(frank.state, "Search", "lost you while you hid")
+	-- not hunting (asleep at the counter): spotting you is an ordinary chase, he can lose you
+	local calm = GuardBrain.new(Guards.Frank)
+	GuardBrain.setState(calm, "Chase")
+	calm.target = { x = calm.x, z = calm.z + 2 }
+	run(calm, Guards.LoseSightAfter + 0.5, input(vx, vz))
+	A.eq(calm.state, "Search", "only relentless while hunting")
+	-- calm again: he walks back to his hot dogs
+	GuardBrain.setPost(frank, frank.post, false)
+	run(frank, 30, input(nil))
+	A.eq(frank.state, "Eat", "back behind the counter")
 end
